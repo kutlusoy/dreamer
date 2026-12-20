@@ -1,0 +1,26 @@
+# Dreamer sample gallery
+
+![Four shots from Meridian](meridian/preview.jpg)
+
+Download media directly from each folder or play it locally after cloning. The JSON files are editable Dreamer projects. Open them in Studio to explore individual parts.
+
+| Sample | Listen or watch | Project and source |
+| --- | --- | --- |
+| Meridian · 32 s | [Film](meridian/Meridian.mp4) · [Overture MP3](meridian/Overture.mp3) · [WAV](meridian/Overture.wav) | [Score](meridian/Meridian.json) · [3D renderer and build notes](meridian/) |
+| First Light · 43 s | [MP3](first-light/First-Light.mp3) · [WAV](first-light/First-Light.wav) | [Score](first-light/First-Light.json) · [Composer](first-light/compose.py) |
+| Black Tide · 59 s | [MP3](black-tide/Black-Tide.mp3) · [WAV](black-tide/Black-Tide.wav) | [Score](black-tide/Black-Tide.json) · [Composer](black-tide/compose.py) |
+| Voices | [Classic](voices/ensemble-classic.mp3) · [Piper + WORLD](voices/ensemble-piper-world.mp3) · [All MP3 and WAV pairs](voices/) | [Ensemble](../examples/ensemble.json) · [Choir](../examples/choir.json) · [Renderer](voices/render.py) |
+| Choir styles | [Comparison](choir/comparison.wav) · [Full choir](choir/full.wav) | [Five arrangements](choir/) |
+| Instruments | [Film](instruments/demo.mp4) · [Synth](instruments/synth.wav) · [SoundFont](instruments/soundfont.wav) | [Both projects](instruments/) |
+| Ensemble | [Film](ensemble/demo.mp4) · [WAV](ensemble/soundtrack.wav) | [Project](ensemble/project.json) |
+| Song | [Film](song/song.mp4) · [WAV](song/soundtrack.wav) | [Project](song/song.json) |
+| Orbit | [Film](orbit/demo.mp4) | [Project](orbit/example.json) |
+
+## Reproduce the samples
+
+Use a fresh checkout for regeneration. Scripts overwrite their generated projects and media. Save any edits elsewhere first.
+
+- For First Light and Black Tide, follow the [SoundFont setup](../docs/instruments.md) and install FFmpeg. From the repository root run `bash samples/render.sh first-light` or `bash samples/render.sh black-tide`.
+- For Meridian, follow the [film instructions](meridian/README.md). Studio plays the score with placeholder scenes. The separate C++ renderer creates the spacecraft sequence.
+- For the isolated voices, follow the [optional CPU voice setup](../docs/choir.md). From samples/voices run `PYTHONPATH=../.. python render.py` for WAV output. The recordings used en_US Lessac medium and Ryan medium. See the [Lessac](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD) and [Ryan](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ryan/medium/MODEL_CARD) model cards for dataset terms. Models are external.
+- The other projects use the shared [Dreamer renderer](../dreamer/engine.py). See [production instructions](../AGENTS.md). Audio may vary with the installed SoundFont or voice version.
