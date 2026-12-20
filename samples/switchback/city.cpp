@@ -47,12 +47,12 @@ void quad(V a,V b,V c,V d,C color){
  a=project(a);b=project(b);c=project(c);d=project(d);
  tri(a,b,c,color);tri(a,c,d,color);
 }
-V path[12000];float angles[12000];
+V path[14000];float angles[14000];
 void route(){
- for(int i=1;i<12000;i++){
+ for(int i=1;i<14000;i++){
   float s=i*.1f-30,a=0;
   int dir[]={1,-1,-1,1,1,-1,1,-1,-1,1};
-  for(int j=0;j<10;j++)a+=dir[j]*1.48f*ease((s-45-j*83)/33);
+  for(int j=0;j<14;j++)a+=dir[j%10]*1.48f*ease((s-45-j*83)/33);
   angles[i]=a;path[i]=path[i-1]+V{sinf(a),0,cosf(a)}*.1f;
  }
 }
@@ -174,7 +174,7 @@ void street(){
 float jump(float s){
  float height=0;
  for(int i=0;i<36;i++)if(i%3==1||i%7==5){
-  float t=(s-18-22*i)/3.48f;
+  float t=(s-(18+22*i)*(9.6f/6.8f))/4.91f;
   height=max(height,1.08f*(1-t*t));
  }
  return height;
@@ -182,20 +182,20 @@ float jump(float s){
 float lane(float s){
  float x=.31f*sinf(.14*s);
  for(int i=0;i<36;i++)if(i%3!=1&&i%7!=5){
-  float d=abs(s-18-22*i);x+=(i%4<2?2.16f:-2.16f)*ease((12-d)/8);
+  float d=abs(s-(18+22*i)*(9.6f/6.8f));x+=(i%4<2?2.16f:-2.16f)*ease((15-d)/10);
  }
  return x;
 }
 void obstacles(){
- if(S>749){
-  Frame g=road(810);
+ if(S>1088){
+  Frame g=road(1144);
   for(int k:{-1,1})box(g,3.54*k,0,0,.4,4.35,.55,coral);
   box(g,0,3.62,0,7.44,.78,.62,navy);
   for(int i=0;i<20;i++)for(int j=0;j<2;j++)
    if((i+j)%2)box(g,-3.515+i*.37,3.63+.37*j,-.34,.37,.37,.05,cream);
  }
  for(int i=0;i<36;i++){
-  float s=18+22*i;if(s<S-7||s>S+64)continue;
+  float s=(18+22*i)*(9.6f/6.8f);if(s<S-7||s>S+64)continue;
   Frame f=road(s);
   if(i%3==1||i%7==5){
    for(int k:{-1,1})box(f,k*2,0,0,.14,.76,.32,coral);
@@ -218,8 +218,9 @@ void obstacles(){
  }
 }
 #include "sprint.h"
+#include "velocity.h"
 void frame(int index){
- secondsNow=index/24.f;S=secondsNow*6.8f;
+ secondsNow=index/24.f;S=secondsNow*9.6f;
  float arc=2.23f*sinf(secondsNow*.85f)*(1-ease(abs(lane(S))/1.4));
  Frame f=road(S-3.07+.24*abs(arc));
  cam=f(lane(S-.55)*.99+arc,1.31+.35*sinf(secondsNow*1.05)+.75*jump(S-.15));
@@ -230,13 +231,7 @@ void frame(int index){
  fill(depth,depth+N,0);
  for(int y=0;y<H;y++)fill(pix+y*W,pix+(y+1)*W,blend(0x43b9eb,0xffebce,y/212.f));
  hero=false;street();obstacles();
- for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-  int i=y*W+x;
-  float l=min(.043f,depth[i]*.139f);
-  int dx=(x-W/2)*l,dy=(y-H/2+44)*l;
-  auto sample=[&](int a){return pix[(y-dy*a/3)*W+x-dx*a/3];};
-  blurred[i]=blend(blend(pix[i],sample(1),.5),blend(sample(2),sample(3),.5),.5);
- }
+ exposure(index);
  copy(blurred,blurred+N,pix);
  copy(depth,depth+N,back);
  hero=true;sprint();
