@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 build/
 dist/
+
+output/*
+!output/.gitkeep
+projects/*
+!projects/.gitkeep

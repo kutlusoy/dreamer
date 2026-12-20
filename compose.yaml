@@ -1,0 +1,13 @@
+services:
+  render:
+    build: .
+    user: "${DREAMER_UID:-1000}:${DREAMER_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=1g
+    volumes:
+      - ./projects:/projects:ro
+      - ./output:/output

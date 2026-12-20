@@ -1,5 +1,19 @@
 # Generate a demo
 
+## Agent production from a clone
+
+When the user requests container production or wants a complete demo from this repository, use the following workflow with a terminal-enabled agent. The agent interprets the creative prompt. The render container requires no model or API credentials.
+
+1. From the repository root check Docker Compose v2 with `docker compose version` and check engine availability with `docker info`. On Linux use `export DREAMER_UID=$(id -u) DREAMER_GID=$(id -g)` if your IDs differ from 1000. Use the same environment for subsequent steps.
+2. Choose a fresh job name, for example `orbit-v1`. Compose the full project using the specification below and save it in `projects/orbit-v1.json`. Use a new version for revisions. Preserve the user's original files. Use the spec route for free-form requests. The direct --prompt option recognizes only keywords.
+3. Run `docker compose run --build --rm -T render --spec /projects/orbit-v1.json --name orbit-v1`. Append `--formats mp4 wav` for media only, `--formats windows` for a Windows executable, or `--formats json` for a plan-only request. Without a filter the job produces MP4, WAV, a Linux player and a Windows x64 player. Set width, height and fps when requested.
+4. Check exit status and read `output/orbit-v1/manifest.json`. Confirm the requested files exist, then return their paths with the editable project and measured sizes. If the run failed, identify the error and retry with a new job name. A folder without a manifest may be incomplete. Never claim platform playback from a build check.
+5. For follow-up edits start from the delivered project.json or a user-saved Studio project. Keep unaffected scene stacks, score events and the seed. Return the revised project as a new version.
+
+Use the local Python commands below when the user requests local execution. Do not copy secrets into project JSON or the Docker build context.
+
+## Project format
+
 Translate the user's creative brief into a UTF-8 JSON file using example.json as a template. Write only data in this file. Use exactly these fields:
 
 - seconds: integer 1..600

@@ -1,0 +1,19 @@
+name: Headless production
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce a vocal demo in an isolated container
+        run: |
+          export DREAMER_UID=$(id -u) DREAMER_GID=$(id -g)
+          cp song.json projects/song.json
+          docker compose run --build --rm -T render --spec /projects/song.json --name smoke --width 320 --height 180 --fps 12
+          for file in project.json demo.mp4 soundtrack.wav demo-linux demo.exe manifest.json; do
+            test -s "output/smoke/$file"
+          done
+          docker compose run --rm -T render --spec - --name roundtrip --formats json < output/smoke/project.json
+          cmp output/smoke/project.json output/roundtrip/project.json

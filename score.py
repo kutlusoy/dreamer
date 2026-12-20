@@ -63,6 +63,8 @@ def generate(prompt, model):
     if not isinstance(model, str) or not re.fullmatch(r'[\w.:-]{1,100}', model):
         raise ValueError("Enter an installed Ollama model name")
     guide = Path(__file__).with_name("AGENTS.md").read_text(encoding="utf-8")
+    # Container instructions are for coding agents, not the Studio JSON composer.
+    guide = guide.split("## Project format", 1)[-1]
     payload = dict(model=model, stream=False, format="json", prompt=prompt,
                    system=guide + "\nReturn only one complete Dreamer JSON project including score. "
                    "Compose an original arrangement. Do not execute commands or return Markdown.")
