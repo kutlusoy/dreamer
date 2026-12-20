@@ -18,9 +18,9 @@ jobs:
           python-version: '3.12'
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libxcb-cursor0
-      - run: python -m pip install -r desktop-requirements.txt pyinstaller
-      - run: python -m unittest test_studio
-      - run: python -m PyInstaller --noconfirm Dreamer.spec
+      - run: python -m pip install -r packaging/desktop-requirements.txt pyinstaller
+      - run: python -m unittest tests.test_studio
+      - run: python -m PyInstaller --noconfirm packaging/Dreamer.spec
       - if: runner.os == 'Windows'
         run: |
           $app = Start-Process dist/Dreamer/Dreamer.exe -ArgumentList '--smoke-test' -Wait -PassThru

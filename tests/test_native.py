@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 import dreamer
-import native
+from dreamer import native
 
 
 class NativeTests(unittest.TestCase):
@@ -48,7 +48,7 @@ int main(void) {
     return 0;
 }
 """)
-            subprocess.run(["cc", "-I.", "-I", tmp, "-I/usr/include/SDL2", probe,
+            subprocess.run(["cc", "-Inative", "-I", tmp, "-I/usr/include/SDL2", probe,
                             "-o", folder/"probe", "-lSDL2", "-lm"], check=True)
             data = subprocess.check_output([folder/"probe"])
             self.assertTrue(any(data[-9600:]))

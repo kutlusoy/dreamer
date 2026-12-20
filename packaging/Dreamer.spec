@@ -1,12 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
 import sys
+from pathlib import Path
+
+root = Path(SPECPATH).parent
 
 
 a = Analysis(
-    ['studio.py'],
-    pathex=[],
+    [str(root / 'studio.py')],
+    pathex=[str(root)],
     binaries=[],
-    datas=[('player.c', '.'), ('AGENTS.md', '.')],
+    datas=[(str(root / 'native/player.c'), 'native'), (str(root / 'AGENTS.md'), '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

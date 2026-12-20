@@ -14,7 +14,7 @@ Use the local Python commands below when the user requests local execution. Do n
 
 ## Project format
 
-Translate the user's creative brief into a UTF-8 JSON file using example.json as a template. Write only data in this file. Use exactly these fields:
+Translate the user's creative brief into a UTF-8 JSON file using examples/example.json as a template. Write only data in this file. Use exactly these fields:
 
 - seconds: integer 1..600
 - bpm: integer 40..220, shared by synth and visual pulses
@@ -60,4 +60,4 @@ Use at most 256 events. Beat is zero-based (0â€“2200), beats is duration (0.125â
 
 ## Native delivery
 
-For a requested executable keep the editable JSON and run python native.py scene.json demo.exe --target windows for Windows x64 or python native.py scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
+For a requested executable keep the editable JSON and run python -m dreamer.native scene.json demo.exe --target windows for Windows x64 or python -m dreamer.native scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.

@@ -9,7 +9,7 @@ import wave
 from pathlib import Path
 
 import dreamer
-import native
+from dreamer import native
 
 
 def inspect_video(path, seconds, width, height, fps):
