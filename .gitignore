@@ -11,3 +11,6 @@ projects/*
 
 /wz3-connect
 /wz3-connect.exe
+
+!/samples/**/*.mp4
+/samples/*/raw.wav
