@@ -25,3 +25,9 @@ Run these commands in this directory after installing Dreamer's SoundFont depend
     bash ascend.sh
 
 The composer replaces the JSON and WAV. The score contains the orchestration. The stereo room simulation runs in fanfare.py after synthesis. It adds delayed lateral reflections and a diffuse tail with shorter high-frequency decay. The film uses the separate ASCEND build of trace.cpp with two hollow swept drives in ascend.h. To score the film yourself, replace Ascend.wav with your own 12-second mix and run only ascend.sh.
+
+## Ascend under a darker sky
+
+[Watch the night version](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/ray/Ascend-night.mp4)
+
+Run `bash ascend.sh night` to generate a dim procedural star field with two stellar populations, a faint dust lane and no foreground fog. The star distribution is fictional. The planet texture, camera path, ship geometry and music are shared with Ascend. Run `bash ascend.sh` for the colorful nebula version.

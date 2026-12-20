@@ -92,8 +92,16 @@ V world(V o,V d){
   return base*(.055+1.25*light)+blue*(powf(edge,3)*(.24+1.75*light));
  }
  V c=space.sample(d);
+#ifdef NIGHT_SKY
+ // Convert display intensities to scene light before adding the atmospheric rim.
+ c=V{c.x*c.x,c.y*c.y,c.z*c.z}+V{.0076,.0076,.0076};
+#endif
  if(t>0)c=c+blue*(expf(-h*.064)*(.18+sat((d*t-a).dot(sun)/28)));
+#ifdef NIGHT_SKY
+ return c+V{1,.81,.62}*(.00032f/(1.00004f-mu)+.00013f/(1.015f-mu));
+#else
  return c*.78f+V{1,.66,.31}*(.00032f/(1.00004f-mu)+.007f/(1.015f-mu));
+#endif
 }
 V trace(V o,V d,float &dist,int bounce=0){
  int id=-1;
@@ -198,7 +206,12 @@ void frame(int f){
  fwrite(rgb,1,sizeof rgb,stdout);
 }
 int main(int argc,char**argv){
- ship();ocean.read("ocean.ppm");space.read("space.ppm");
+ ship();ocean.read("ocean.ppm");
+#ifdef NIGHT_SKY
+ space.read("night.ppm");
+#else
+ space.read("space.ppm");
+#endif
  if(argc>2)fog=stof(argv[2]);
  if(argc>3)bloom=stof(argv[3]);
  if(argc>1&&stoi(argv[1])>=0)frame(stoi(argv[1]));
