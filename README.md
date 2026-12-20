@@ -1,41 +1,64 @@
 # Dreamer
 
-Prozedurale Musikvideos aus einem Szenenplan. Die Bilder entstehen aus mathematischen Funktionen, die Musik aus Synthesizern und Rauschen. Alle Berechnungen laufen lokal auf der CPU.
+Dreamer turns a short prompt or JSON scene plan into an MP4 with procedural visuals and a synthesized stereo soundtrack. The animation and music share a beat clock. Rendering runs locally on your CPU and requires no API key.
 
-![Tunnel, Polarlicht und Orbit](preview.jpg)
+![Three scenes from Dreamer showing a neon tunnel, aurora waves and a ringed planet](preview.jpg)
 
-## Start
+## Render your first demo
 
-Python 3.10–3.13 und FFmpeg mit libx264, AAC und ffprobe im PATH vorausgesetzt. Unter Windows gibt es FFmpeg über Chocolatey, unter macOS über Homebrew und unter Ubuntu über apt. Im entpackten Projektordner ausführen:
+Install Python 3.10–3.13 and FFmpeg with libx264 and AAC support. Make sure both `ffmpeg` and `ffprobe` are on your PATH. You can install FFmpeg through Chocolatey on Windows, Homebrew on macOS or apt on Ubuntu.
+
+Run these commands from the project directory. Depending on your installation, use `python3` on macOS or Linux, or `py` on Windows.
 
 ```sh
 python -m pip install -r requirements.txt
-python dreamer.py --prompt "12 Sekunden Neon Tunnel Polarlicht Orbit 120 BPM" --output demo.mp4
+python dreamer.py --prompt "12 seconds neon tunnel aurora orbit 120 BPM" --output demo.mp4
 ```
 
-Je nach Installation heißt Python unter Linux und macOS python3 und unter Windows py. Bestehende Videos bleiben erhalten. Für weitere Exporte jeweils einen neuen Dateinamen wählen.
+Open `demo.mp4` to watch three four-second scenes at 1280×720 and 30 fps. Choose a new filename for each render. Dreamer preserves existing files.
 
-## Mit einem KI-Agenten
+## Direct a demo with an AI agent
 
-Öffne das Repository in einem Coding-Agenten mit lokalem Terminalzugriff. Beispielauftrag:
+Open this repository in a coding agent with terminal access and try this request.
 
-> Lies AGENTS.md. Erstelle 24 Sekunden in Eisfarben mit 100 BPM. Beginne mit einem Planeten, fahre zweimal durch den Tunnel und ende mit einem Polarlicht. Speichere den Plan und rendere eis.mp4 in Full HD.
+> Read AGENTS.md. Make a 24-second demo at 100 BPM using the ice palette. Start with a planet, play the tunnel twice, then finish with an aurora. Save the scene plan and render ice.mp4 at 1920×1080.
 
-Der Agent übernimmt die Sprachinterpretation. Die eigenständige Option --prompt erkennt lediglich Stichwörter wie Tunnel, Polarlicht/Aurora, Orbit/Planet, Feuer/Gold, Eis/Cyan, ganzzahlige Sekunden und BPM. Ohne Treffer laufen alle drei Effekte in Neon. Der Prompt bestimmt auch den Seed. Der Renderer benötigt keinen API-Schlüssel. Ein externer Agent kann eine Internetverbindung benötigen.
+The agent interprets the brief and writes a scene plan using [the agent instructions](AGENTS.md). Your agent may need an internet connection.
 
-## Szenenplan und Python-API
+## Use the built-in prompt parser
+
+The offline parser matches English and German keywords. List scenes in playback order. Each gets an equal share of the total duration.
+
+| Setting | English examples | Default |
+| --- | --- | --- |
+| Scenes | tunnel, aurora, orbit | All three in that order |
+| Palette | neon, ice, fire | neon |
+| Duration | 8 seconds | 12 seconds |
+| Tempo | 135 BPM | 120 BPM |
+
+The prompt also determines the seed. Save the JSON plan to keep the same seed while editing individual settings.
 
 ```sh
-python dreamer.py --prompt "8 Sekunden Feuer Tunnel 135 BPM" --plan > fire.json
+python dreamer.py --prompt "8 seconds fire tunnel 135 BPM" --plan > fire.json
 python dreamer.py --spec fire.json --width 1920 --height 1080 --fps 60 --output fire.mp4
-python -m unittest
 ```
+
+See [example.json](example.json) for a complete plan. Run `python dreamer.py --help` for options.
+
+## Python API
 
 ```python
 from dreamer import plan, render
-demo = plan("Polarlicht 90 BPM")
-demo["scenes"] += ["orbit"]
-render(demo, "nacht.mp4", width=1280, height=720, fps=30)
+
+demo = plan("Aurora 90 BPM")
+demo["scenes"].append("orbit")
+render(demo, "night.mp4", width=1280, height=720, fps=30)
 ```
 
-NumPy berechnet Bildstreifen vektorisiert. Mehrere Threads erzeugen unabhängige Frames, FFmpeg kodiert parallel. Die Automatik begrenzt die Anzahl der Renderthreads anhand der CPU-Anzahl und der Bildgröße. Mit --workers 2 lässt sich der Speicherbedarf auf kleineren Rechnern reduzieren. Hohe Auflösungen und Bildraten erhöhen die Renderzeit. Die Ausgabe ist ein vorgerendertes MP4. Es gibt bisher keinen Echtzeitplayer oder grafischen Editor.
+## Performance and testing
+
+NumPy processes each frame in strips. Worker threads render frames in parallel while FFmpeg encodes the video. Dreamer picks a worker count based on CPU availability and frame size. Try `--workers 2` to limit memory use on machines with many cores. Higher resolutions and frame rates take longer to render.
+
+Dreamer exports video files. Real-time playback and a graphical editor are currently unavailable.
+
+Run `python -m unittest` to test prompt parsing, validation and MP4 export.

@@ -9,6 +9,8 @@ import dreamer as pf
 
 class TestRender(unittest.TestCase):
     def test_prompt(self):
+        english = pf.plan("Orbit then tunnel, 3 seconds, 128 BPM")
+        self.assertEqual((english["seconds"], english["bpm"], english["scenes"]), (3, 128, ["orbit", "tunnel"]))
         d = pf.plan("Orbit dann Tunnel, 3 Sekunden, 128 BPM")
         self.assertEqual((d["seconds"], d["bpm"], d["scenes"]), (3,128,["orbit","tunnel"]))
         for bad in [dict(seconds=-1), dict(scenes=[]), dict(palette="unknown")]:

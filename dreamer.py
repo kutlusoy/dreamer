@@ -142,14 +142,17 @@ def render(d, output, width=1280, height=720, fps=30, workers=None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Render a procedural music video locally.")
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--prompt")
-    source.add_argument("--spec", type=Path)
-    parser.add_argument("--output", default="demo.mp4")
-    parser.add_argument("--plan", action="store_true")
-    for key, default in dict(width=1280,height=720,fps=30,workers=None).items():
-        parser.add_argument("--"+key,type=int,default=default)
+    source.add_argument("--prompt", help='English or German keywords, e.g. "8 seconds fire tunnel 135 BPM"')
+    source.add_argument("--spec", help='Read a JSON scene plan from this file.', type=Path)
+    parser.add_argument("--output", help='Write a new MP4 file (default demo.mp4).', default="demo.mp4")
+    parser.add_argument("--plan", help='Print the validated JSON plan without rendering.', action="store_true")
+    for key, default in (("width", 1280), ("height", 720)):
+        parser.add_argument("--" + key, type=int, default=default,
+                            help=f"Frame {key} in pixels, even, 2–8192 (default {default}).")
+    parser.add_argument("--fps", type=int, default=30, help="Frames per second, 1–120 (default 30).")
+    parser.add_argument("--workers", type=int, help="Render threads (default automatic).")
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text()) if args.spec else plan(args.prompt)
     validate(spec)
