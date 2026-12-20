@@ -92,15 +92,25 @@ void floorStrip(float s,float d,float x,float w,float h,C c){
 const C coral=0xf65245,cream=0xfff3d9,navy=0x202447,mint=0x28dfcf;
 C palette[]={0xf46d58,0x318e99,0xf2bc48,0xb25567,0x415587,0x62baa3};
 void person(Frame f,float x,float z,int k){
- float gait=.32f*sinf(secondsNow*6+k),h=.14f;
+ float gait=.29f*sinf(secondsNow*5+k),h=.14f;
  auto P=[&](float a,float b,float c){return f(x+a,b+h,z+c);};
  for(int s:{-1,1}){
- tube(P(s*.09,.86,0),P(s*.12,.07,s*gait),.093,.052,navy,4);
- tube(P(s*.19,1.28,0),P(s*.24,.81,-s*gait*.62),.068,.046,0xe6a681,4);
+ V knee=P(s*.105,.46,s*gait*.5+.074);
+ tube(P(s*.09,.86,0),knee,.099,.075,navy,7);
+ tube(knee,P(s*.12,.07,s*gait),.078,.048,navy,7);
+ ball(P(s*.12,.064,s*gait),.079,.066,k%2?navy:cream,6);
+ V elbow=P(s*.2,1.02,-s*gait*.34);
+ tube(P(s*.164,1.3,0),elbow,.072,.054,palette[k%6],7);
+ tube(elbow,P(s*.226,.8,-s*gait*.72),.054,.037,0xe6a681,7);
+ ball(P(s*.226,.8,-s*gait*.72),.045,.056,0xe6a681);
  }
- tube(P(0,.78,0),P(0,1.37,0),.18,.24,palette[k%6],5);
- ball(P(0,1.535,0),.145,.2,0xf2bb98,5);
- ball(P(0,1.63,0),.164,.132,k%3?navy:0x9b5039,5);
+ tube(P(0,.78,0),P(0,1.32,0),.166,.2,palette[k%6],9);
+ tube(P(0,1.32,0),P(0,1.4,0),.2,.09,palette[k%6],9);
+ ball(P(0,1.535,0),.131,.18,0xf2bb98,8);
+ ball(P(0,1.63,.022),.15,.128,k%3?navy:0x9b5039,9);
+ if(k%2)ball(P(0,1.5,.081),.139,.218,navy,7);
+ for(int s:{-1,1})ball(P(.047*s,1.534,-.114),.017,.02,navy,5);
+ if(k%3==0)box(f,x+.23,.62,z-gait*.72,.19,.29,.26,0xfaac47);
  if(k%4==0){tube(P(.27,1,0),P(.27,1.98,0),.016,.016,navy,3);tube(P(.27,1.92,0),P(.27,2.2,0),.65,.02,coral,8);}
 }
 void street(){
@@ -207,83 +217,13 @@ void obstacles(){
   }
  }
 }
-void runner(){
- float x=lane(S),j=jump(S),p=secondsNow*11.52f,run=1-sat(1.7*j);
- Frame f=road(S);
- float tilt=.26f*(lane(S+2)-lane(S-2))+.85f*(road(S+2).z-road(S-2).z).dot(f.x);
- float h=.966f+j+-.049*cosf(p*2)*run;
- auto P=[&](float a,float b,float c){return f(x+a+tilt*(b-h),b,c);};
- V hip=P(0,h,0),shoulder=P(0,h+.51,.15);
- // Contact shadow
- for(int i=0;i<18;i++){
-  float a=i*.349066,b=a+.349066;
-  quad(f(x,.02),f(x+.44*cosf(a),.02,.66*sinf(a)),f(x+.44*cosf(b),.02,.66*sinf(b)),f(x,.02),0x333851);
- }
- for(int k:{-1,1}){
-  float v=k*sinf(p),u=k*cosf(p);
-  float thigh=run*(.27+.87*v)+(1-run)*(k>0?1.39:-.32);
-  float shin=thigh-.36f-(run*(1.35*sat(u+.02f))+(1-run)*1.22f);
-  V a=P(k*.107,h-.01,0),b=a+f.z*(.453*sinf(thigh))-Y*(.453*cosf(thigh));
-  V e=b+f.z*(.443*sinf(shin))-Y*(.443*cosf(shin));
-  if(e.y<j+.102)e.y=j+.102;
-  tube(a,b,.119,.074,navy,14);ball(b,.074,.076,navy,10);
-  tube(b,b+(e-b)*.37,.074,.083,0x383960,12);tube(b+(e-b)*.37,e,.083,.045,0x282748,12);
-  tube(b+(e-b)*.68,e,.063,.052,cream,12);
-  tube(b+(e-b)*.72,b+(e-b)*.79,.064,.062,coral,12);
-  V heel=e-f.z*.066, toe=e+f.z*.188-Y*(.046+.1*sat(-u));
-  tube(heel,toe,.079,.063,coral,12);ball(heel,.077,.082,coral,10);
-  tube(heel-Y*.043,toe-Y*.023,.081,.072,cream,10,.79);
-  ball(heel-f.z*.037-Y*.032,.053,.054,navy);
-  V top=a+f.x*(k*.111),bot=b+f.x*(k*.071);
-  tube(top,bot,.017,.009,mint,5);
- }
- tube(hip-Y*.064,hip+Y*.133,.215,.156,navy,16,.68);
- tube(hip+Y*.074,shoulder,.18,.248,coral,18,.66);
- tube(hip+Y*.052,hip+Y*.13,.198,.194,0xe83944,16,.84);
- tube(shoulder,shoulder+Y*.085,.239,.128,cream,16,.7);
- for(int k:{-1,1}){
-  float v=k*sinf(p),u=.05+.91*v;
-  V a=shoulder+f.x*(k*.206);
-  V b=a+f.x*(k*(.065+j*.156))-Y*(.29*cosf(u))-f.z*(.29*sinf(u));
-  V e=b+f.z*(.273*cosf(u))-Y*(.273*sinf(u));
-  ball(a,.095,.096,cream,10);tube(a,b,.092,.058,coral,12);
-  tube(a+(b-a)*.15,a+(b-a)*.34,.091,.086,cream,12);
-  ball(b,.06,.064,coral);tube(b,e,.065,.044,0xe53e49,10);
-  tube(b+(e-b)*.78,e,.054,.047,navy);ball(e+f.z*.029,.047,.067,0xf6b192,8);
- }
- // Racing bib and twin stripe
- auto bib=[&](float a,float y,float w,float h,float z,C c){
-  V o=hip+Y*y-f.z*z+f.x*a;
-  quad(o,o+f.x*w,o+f.x*w+Y*h+f.z*(.21*h),o+Y*h+f.z*(.21*h),c);
- };
- bib(-.12,.194,.24,.218,.128,cream);
- bib(-.076,.234,.028,.14,.136,navy);bib(-.019,.348,.111,.026,.136,navy);
- bib(.066,.234,.026,.137,.136,navy);
- V head=shoulder+Y*.241+f.z*.057;
- tube(shoulder,head,.076,.082,0xf4af91);
- ball(head,.157,.194,0x241e40,16);
- for(int k:{-1,1}){
-  ball(head+f.x*(k*.142)-Y*.04,.043,.068,cream,10);
-  ball(head+f.x*(k*.148)-Y*.04-f.z*.02,.032,.048,mint);
-  tube(head+f.x*(k*.135),head+f.x*(k*.171)-Y*.211-f.z*.085,.042,.001,0x392740,8);
- }
- V tie=head+Y*.115-f.z*.123;
- ball(tie,.066,.059,0xffb73c,9);
- for(int m=-3;m<=3;m++){
-  V a=tie;
-  for(int n=1;n<=9;n++){
-   float b=n/9.f;
-   V end=tie+f.x*(b*(m*.031+.125*sinf(p*.5-3*b)-tilt*.6))+Y*(.19*b-.64*b*b+.067*b*sinf(p*2-4*b)+.004*m)-f.z*(b*.63);
-   tube(a,end,.043*(1-b)+.012,.055*(1-b)+.005,m%2?0x372649:0x241d3e,6);
-   a=end;
-  }
- }
-}
+#include "sprint.h"
 void frame(int index){
  secondsNow=index/24.f;S=secondsNow*6.8f;
- Frame f=road(S-3.52);
- cam=f(lane(S-1)*.86+.25*sinf(secondsNow*.73),1.42+.18*sinf(secondsNow*.47)+.47*jump(S-.3));
- F=(road(S+.74)(lane(S+.32),1.11+.77*jump(S),0)-cam).unit();
+ float arc=2.23f*sinf(secondsNow*.85f)*(1-ease(abs(lane(S))/1.4));
+ Frame f=road(S-3.07+.24*abs(arc));
+ cam=f(lane(S-.55)*.99+arc,1.31+.35*sinf(secondsNow*1.05)+.75*jump(S-.15));
+ F=(road(S+.12)(lane(S+.12),1.01+.91*jump(S),0)-cam).unit();
  R=cross(Y,F).unit();U=cross(F,R);
  float lean=.25*(road(S+3).z-road(S-2).z).dot(R);
  R=R*cosf(lean)+U*sinf(lean);U=cross(F,R);
@@ -299,7 +239,7 @@ void frame(int index){
  }
  copy(blurred,blurred+N,pix);
  copy(depth,depth+N,back);
- hero=true;runner();
+ hero=true;sprint();
  float sunset=ease((secondsNow-60)/57),fade=ease(secondsNow*2)*ease((120-secondsNow)*1.25);
  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
   int i=y*W+x;
