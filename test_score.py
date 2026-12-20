@@ -53,3 +53,23 @@ class ScoreTests(unittest.TestCase):
             self.assertFalse(samples[:24000].any())
             self.assertTrue(samples[24000:48000].any())
             self.assertFalse(samples[48000:].any())
+
+    def test_ensemble(self):
+        d = dreamer.plan('male say "Hello" female sing "Hi" duet "One" chor "Two"')
+        dreamer.validate(d)
+        events = d["score"]["events"]
+        self.assertEqual([e["voice"] for e in events[:4]], ["male", "female", "male", "female"])
+        self.assertEqual([e["beat"] for e in events], [0,2,3,3,4,4,4,4])
+        self.assertEqual(len({e["note"] for e in events[4:]}), 4)
+        for key, value in [("level", 101), ("voice", "unknown"), ("level", True)]:
+            with self.assertRaises(ValueError):
+                score.validate(score.default() | {"events": [events[0] | {key:value}]})
+
+    def test_voice_cache_and_mute(self):
+        project = dreamer.plan('4 seconds say male "Hi" say female "Hi" say male "Hi"')
+        events = project["score"]["events"]
+        events.append(events[0] | {"text": "Muted", "level": 0})
+        with patch("score.speech", return_value=np.ones(4800)) as synth:
+            track = score.vocals(project, project["score"])
+        self.assertEqual([c.args for c in synth.call_args_list], [("Hi","male"),("Hi","female")])
+        self.assertTrue(track.any())

@@ -88,7 +88,17 @@ Without a model, select **Keywords** and enter this exact example using straight
 
 Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.json](song.json). The **Soundtrack** panel lets you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
 
-**Voice requirements**. Use an FFmpeg build with the `flite` filter and the `slt` voice. Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
+### Solo, duet and choir
+
+Open [ensemble.json](ensemble.json) to hear two spoken lines (0–4 s), two sung solos (4–8 s), a duet (8–12 s) and a four-part choir (12–16 s). For a quick keyword sketch use:
+
+```text
+12 seconds orbit male say "Can you hear me" female say "Yes" male sing "One" female sing "Two" duet "We rise" choir "We are one"
+```
+
+In **Vocal sequencer**, choose a preset and use **+ Voice at playhead** or select one note and click **Revoice selected**. Each generated part has its own row. Edit Voice, MIDI, Level %, English text, Beat and Length independently. The duet places a second note five semitones below the lead. The choir uses four notes with two distinct voice models. For spoken lines either ensemble plays the two voices together. Overlapping parts are mixed before native compression, so adding parts within the same active seconds costs little extra file space. Older projects default to the female voice at 100% event level.
+
+**Voice requirements**. Use an FFmpeg build with the `flite` filter and voices `slt` (female) and `rms` (male). Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
 
 Save JSON to keep everything editable. WAV exports the stereo mix. MP4 combines the same mix with the visuals. You can reopen JSON without the original AI model.
 

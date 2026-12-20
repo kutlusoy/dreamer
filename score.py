@@ -36,25 +36,57 @@ def validate(score):
     if not isinstance(events, list) or len(events) > 256:
         raise ValueError("Maximum 256 vocal events")
     for e in events:
-        if (not isinstance(e, dict) or set(e) != {"mode", "text", "beat", "beats", "note"}
+        if (not isinstance(e, dict) or e.get("voice", "female") not in tuple(VOICES)
+                or type(e.get("level", 100)) != int or not 0 <= e.get("level", 100) <= 100
+                or set(e) - {"voice", "level"} != {"mode", "text", "beat", "beats", "note"}
                 or e["mode"] not in ("sing", "say") or not isinstance(e["text"], str)
                 or not e["text"].strip() or len(e["text"]) > 120 or not e["text"].isascii()
                 or not e["text"].isprintable() or not bounded(e["beat"], 0, 2200)
                 or not bounded(e["beats"], .125, 16) or type(e["note"]) != int
                 or not 36 <= e["note"] <= 84):
-            raise ValueError("Check vocal text (English ASCII), mode, timing and MIDI note")
+            raise ValueError("Check vocal text (English ASCII), mode, timing, note, voice and level")
+
+
+VOICES = {"female": "slt", "male": "rms"}
+ENSEMBLES = {
+    "duet": [("male", -5), ("female", 0)],
+    "choir": [("male", -12), ("male", -5), ("female", 0), ("female", 3)],
+}
+
+
+def parts(event, group):
+    """Expand a preset to independent editable notes, keeping intervals intact."""
+    if group not in ENSEMBLES:
+        return [dict(event, voice=group)]
+    # Spoken voices have no MIDI pitch. Avoid doubling identical speech.
+    notes = ENSEMBLES["duet" if event["mode"] == "say" else group]
+    root = min(84 - max(n for _, n in notes), max(36 - min(n for _, n in notes), event["note"]))
+    level = round(event.get("level", 100) / len(notes)**.5)
+    return [dict(event, note=root + offset, voice=voice, level=level)
+            for voice, offset in notes]
 
 
 def keywords(prompt, project):
     s = default()
     beat = 0
-    for mode, line in re.findall(r'\b(say|sing|sprich|singe?)\s*[: ]?\s*"([^"]+)"', prompt, re.I):
+    cast = r"male|female|männlich|weiblich|duett?|choir|chor"
+    pattern = (rf'\b(?:({cast})\s+)?(?:(say|sing|sprich|singe?)\b\s*)?'
+               rf'(?:({cast})\b)?\s*:?\s*"([^"]+)"')
+    aliases = {"männlich": "male", "weiblich": "female", "duett": "duet", "chor": "choir"}
+    for before, mode, after, line in re.findall(pattern, prompt, re.I):
+        if not (before or mode or after):
+            continue
+        name = (before or after or "female").lower()
+        group = aliases.get(name, name)
         spoken = mode.lower() in ("say", "sprich")
         for i, word in enumerate([line] if spoken else line.split()):
             length = min(16, max(2, len(word.split()))) if spoken else 1
             note = 57 + project["seed"] % 5 + [0, 3, 7, 5][i % 4]
-            s["events"].append(dict(mode="say" if spoken else "sing", text=word,
-                                    beat=beat, beats=length, note=note))
+            if group == "male":
+                note -= 12
+            event = dict(mode="say" if spoken else "sing", text=word,
+                         beat=beat, beats=length, note=note)
+            s["events"].extend(parts(event, group))
             beat += length
     return s
 
@@ -77,17 +109,17 @@ def generate(prompt, model):
         raise ValueError("Check local Ollama, model name and JSON output") from exc
 
 
-def speech(text):
+def speech(text, voice="female"):
     # Keep user text out of FFmpeg's filter expression.
     with tempfile.TemporaryDirectory() as tmp:
         Path(tmp, "line.txt").write_text(text, encoding="ascii")
         try:
             raw = subprocess.check_output(
                 ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                 "flite=textfile=line.txt:voice=slt", "-t", "24", "-ar", str(RATE),
+                 f"flite=textfile=line.txt:voice={VOICES[voice]}", "-t", "24", "-ar", str(RATE),
                  "-ac", "1", "-f", "f32le", "-"], cwd=tmp, timeout=30)
         except (OSError, subprocess.SubprocessError) as exc:
-            raise RuntimeError("Voice needs FFmpeg with the flite filter and slt voice") from exc
+            raise RuntimeError(f"Voice needs FFmpeg with Flite and the {VOICES[voice]} voice") from exc
     x = np.frombuffer(raw, "<f4")
     active = np.flatnonzero(abs(x) > .005)
     if not active.size:
@@ -128,14 +160,17 @@ def vocals(project, score):
         count = min(round(e["beats"]*samples), len(track)-start)
         if count <= 0:
             continue
-        text = e["text"]
-        if text not in cache:
-            cache[text] = speech(text)
-        x = cache[text]
+        level = e.get("level", 100)/100
+        if not level:
+            continue
+        key = (e["text"], e.get("voice", "female"))
+        if key not in cache:
+            cache[key] = speech(*key)
+        x = cache[key]
         if e["mode"] == "sing":
             x = sing(x, e["note"], count)
         else:
             x = x[:count]
         fade = np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1])/240)
-        track[start:start+len(x)] += fade*x*(.18/max(.01, np.sqrt(np.mean(x*x))))
+        track[start:start+len(x)] += level*fade*x*(.18/max(.01, np.sqrt(np.mean(x*x))))
     return track

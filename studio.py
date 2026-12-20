@@ -158,14 +158,16 @@ class Studio(QMainWindow):
         self.tabs.addTab(mix, "Mixer & notes")
         voice = QWidget()
         vocals = QVBoxLayout(voice)
-        self.events = QTableWidget(0, 5)
-        self.events.setHorizontalHeaderLabels(["Mode (say/sing)", "English text", "Beat", "Length", "MIDI"])
+        self.events = QTableWidget(0, 7)
+        self.events.setHorizontalHeaderLabels(["Mode (say/sing)", "English text", "Beat", "Length", "MIDI", "Level %", "Voice"])
         self.events.setColumnWidth(0, 160)
-        self.events.setColumnWidth(1, 320)
-        self.events.cellChanged.connect(self.event_changed)
+        self.events.setColumnWidth(1, 250)
+        self.events.itemChanged.connect(lambda item: self.event_changed(item.row(), item.column()))
         vocals.addWidget(self.events)
         actions = row(vocals)
+        self.cast = choice(actions, [*score.VOICES, *score.ENSEMBLES])
         button(actions, "+ Voice at playhead", self.add_event)
+        button(actions, "Revoice selected", self.revoice)
         button(actions, "Seek to event", self.seek_event)
         button(actions, "Remove event", self.delete_event)
         actions.addStretch()
@@ -212,6 +214,12 @@ class Studio(QMainWindow):
         for i, event in enumerate(music["events"]):
             for j, key in enumerate(("mode", "text", "beat", "beats", "note")):
                 self.events.setItem(i, j, QTableWidgetItem(str(event[key])))
+            self.events.setItem(i, 5, QTableWidgetItem(str(event.get("level", 100))))
+            voice = QComboBox()
+            voice.addItems(list(score.VOICES))
+            voice.setCurrentText(event.get("voice", "female"))
+            voice.activated.connect(lambda _, n=i, box=voice: self.change_voice(n, box.currentText()))
+            self.events.setCellWidget(i, 6, voice)
         self.ready = True
         self.preview()
 
@@ -271,19 +279,33 @@ class Studio(QMainWindow):
         if not self.ready:
             return
         d = copy.deepcopy(self.project)
-        key = ("mode", "text", "beat", "beats", "note")[j]
+        key = ("mode", "text", "beat", "beats", "note", "level")[j]
         try:
-            value = (str, str, float, float, int)[j](self.events.item(i, j).text())
+            value = (str, str, float, float, int, int)[j](self.events.item(i, j).text())
             d["score"]["events"][i][key] = value
             self.commit(d)
         except ValueError:
             self.refresh()
             self.statusBar().showMessage("Invalid vocal value")
 
+    def change_voice(self, i, name):
+        d = copy.deepcopy(self.project)
+        d["score"]["events"][i]["voice"] = name
+        self.commit(d)
+
+    def revoice(self):
+        i = self.events.currentRow()
+        if i >= 0:
+            d = copy.deepcopy(self.project)
+            events = d["score"]["events"]
+            events[i:i+1] = score.parts(events[i], self.cast.currentText())
+            self.commit(d)
+
     def add_event(self):
         d = copy.deepcopy(self.project)
-        d["score"]["events"].append(dict(mode="sing", text="Dream", note=60,
-                                         beat=self.seek.value()*d["bpm"]//60000, beats=1))
+        event = dict(mode="sing", text="Dream", note=60,
+                     beat=self.seek.value()*d["bpm"]//60000, beats=1)
+        d["score"]["events"].extend(score.parts(event, self.cast.currentText()))
         self.commit(d)
         self.events.scrollToBottom()
 

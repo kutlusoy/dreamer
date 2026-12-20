@@ -1,0 +1,453 @@
+{
+  "seconds": 16,
+  "bpm": 120,
+  "seed": 40,
+  "palette": "ice",
+  "scenes": [
+    {
+      "source": "orbit",
+      "ops": [
+        {
+          "type": "echo",
+          "amount": 45
+        }
+      ]
+    },
+    {
+      "source": "aurora",
+      "ops": [
+        {
+          "type": "echo",
+          "amount": 45
+        }
+      ]
+    },
+    {
+      "source": "tunnel",
+      "ops": [
+        {
+          "type": "echo",
+          "amount": 45
+        }
+      ]
+    }
+  ],
+  "score": {
+    "levels": {
+      "drums": 48,
+      "bass": 58,
+      "lead": 16,
+      "voice": 100
+    },
+    "chords": [
+      0,
+      -2,
+      0,
+      -2,
+      -4,
+      -2,
+      0,
+      0
+    ],
+    "melody": [
+      0,
+      7,
+      12,
+      15,
+      19,
+      12,
+      7,
+      10
+    ],
+    "events": [
+      {
+        "mode": "say",
+        "text": "Can you hear me?",
+        "voice": "male",
+        "beat": 0,
+        "beats": 4,
+        "note": 50
+      },
+      {
+        "mode": "say",
+        "text": "I can hear you.",
+        "voice": "female",
+        "beat": 4,
+        "beats": 4,
+        "note": 60
+      },
+      {
+        "mode": "sing",
+        "text": "Through",
+        "note": 45,
+        "beat": 8,
+        "beats": 1,
+        "voice": "male"
+      },
+      {
+        "mode": "sing",
+        "text": "the",
+        "note": 48,
+        "beat": 9,
+        "beats": 1,
+        "voice": "male"
+      },
+      {
+        "mode": "sing",
+        "text": "night",
+        "note": 52,
+        "beat": 10,
+        "beats": 2,
+        "voice": "male"
+      },
+      {
+        "mode": "sing",
+        "text": "To",
+        "note": 62,
+        "beat": 12,
+        "beats": 1,
+        "voice": "female"
+      },
+      {
+        "mode": "sing",
+        "text": "the",
+        "note": 65,
+        "beat": 13,
+        "beats": 1,
+        "voice": "female"
+      },
+      {
+        "mode": "sing",
+        "text": "light",
+        "note": 67,
+        "beat": 14,
+        "beats": 2,
+        "voice": "female"
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 59,
+        "beat": 16,
+        "beats": 1,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 64,
+        "beat": 16,
+        "beats": 1,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "will",
+        "note": 63,
+        "beat": 17,
+        "beats": 1,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "will",
+        "note": 68,
+        "beat": 17,
+        "beats": 1,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "rise",
+        "note": 66,
+        "beat": 18,
+        "beats": 2,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "rise",
+        "note": 71,
+        "beat": 18,
+        "beats": 2,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "Side",
+        "note": 57,
+        "beat": 20,
+        "beats": 1,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "Side",
+        "note": 62,
+        "beat": 20,
+        "beats": 1,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "by",
+        "note": 60,
+        "beat": 21,
+        "beats": 1,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "by",
+        "note": 65,
+        "beat": 21,
+        "beats": 1,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "side",
+        "note": 62,
+        "beat": 22,
+        "beats": 2,
+        "voice": "male",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "side",
+        "note": 67,
+        "beat": 22,
+        "beats": 2,
+        "voice": "female",
+        "level": 71
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 45,
+        "beat": 24,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 52,
+        "beat": 24,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 57,
+        "beat": 24,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 60,
+        "beat": 24,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 48,
+        "beat": 25,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 55,
+        "beat": 25,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 60,
+        "beat": 25,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 63,
+        "beat": 25,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 52,
+        "beat": 26,
+        "beats": 2,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 59,
+        "beat": 26,
+        "beats": 2,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 64,
+        "beat": 26,
+        "beats": 2,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 67,
+        "beat": 26,
+        "beats": 2,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 45,
+        "beat": 28,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 52,
+        "beat": 28,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 57,
+        "beat": 28,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "note": 60,
+        "beat": 28,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 45,
+        "beat": 29,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 52,
+        "beat": 29,
+        "beats": 1,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 57,
+        "beat": 29,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "note": 60,
+        "beat": 29,
+        "beats": 1,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 45,
+        "beat": 30,
+        "beats": 2,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 52,
+        "beat": 30,
+        "beats": 2,
+        "voice": "male",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 57,
+        "beat": 30,
+        "beats": 2,
+        "voice": "female",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "text": "one",
+        "note": 60,
+        "beat": 30,
+        "beats": 2,
+        "voice": "female",
+        "level": 50
+      }
+    ]
+  }
+}
