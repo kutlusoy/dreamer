@@ -12,14 +12,14 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QSaveFile, QIODevice
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QComboBox, QMenu, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QMainWindow, QMessageBox, QPushButton, QSlider, QTabWidget,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 import dreamer
 from dreamer import native
-from dreamer import score
+from dreamer import score, choir
 
 
 def row(layout):
@@ -146,6 +146,12 @@ class Studio(QMainWindow):
         page.addWidget(self.tabs)
         mix = QWidget()
         mixer = QVBoxLayout(mix)
+        arrangement = row(mixer)
+        arrangement.addWidget(QLabel("Musical style"))
+        self.style_preset = choice(arrangement, choir.STYLES)
+        button(arrangement, "Apply arrangement", self.apply_style)
+        arrangement.addWidget(QLabel("Replaces backing patterns and mix • keeps tempo and vocals"))
+        arrangement.addStretch()
         levels = row(mixer)
         self.music = {}
         for key in [*score.LEVELS, "chords", "melody"]:
@@ -158,14 +164,27 @@ class Studio(QMainWindow):
         self.tabs.addTab(mix, "Mixer & notes")
         voice = QWidget()
         vocals = QVBoxLayout(voice)
-        self.events = QTableWidget(0, 7)
-        self.events.setHorizontalHeaderLabels(["Mode (say/sing)", "English text", "Beat", "Length", "MIDI", "Level %", "Voice"])
-        self.events.setColumnWidth(0, 160)
-        self.events.setColumnWidth(1, 250)
+        self.events = QTableWidget(0, 8)
+        self.events.setHorizontalHeaderLabels(["Mode (say/sing)", "English text", "Beat", "Length", "MIDI", "Level %", "Voice", "Nuance"])
+        self.events.setColumnWidth(0, 120)
+        self.events.setColumnWidth(6, 148)
+        self.events.setColumnWidth(7, 142)
+        self.events.setColumnWidth(1, 180)
         self.events.itemChanged.connect(lambda item: self.event_changed(item.row(), item.column()))
         vocals.addWidget(self.events)
         actions = row(vocals)
-        self.cast = choice(actions, [*score.VOICES, *score.ENSEMBLES])
+        self.cast = choice(actions, [*score.VOICES, *score.ENSEMBLES, "choir", *choir.GROUPS, "custom"])
+        sections = QPushButton("Sections")
+        actions.addWidget(sections)
+        menu = QMenu(sections)
+        self.sections = {}
+        for name, profile in choir.REGISTERS.items():
+            action = menu.addAction(f"{name.title()}  ·  MIDI {profile.low}–{profile.high}")
+            action.setCheckable(True)
+            action.setChecked(name in choir.GROUPS["satb"])
+            action.triggered.connect(lambda _: self.cast.setCurrentText("custom"))
+            self.sections[name] = action
+        sections.setMenu(menu)
         button(actions, "+ Voice at playhead", self.add_event)
         button(actions, "Revoice selected", self.revoice)
         button(actions, "Seek to event", self.seek_event)
@@ -210,6 +229,7 @@ class Studio(QMainWindow):
         for key, entry in self.music.items():
             entry.setText(str(music["levels"][key]) if key in score.LEVELS else
                           ", ".join(map(str, music[key])))
+        self.style_preset.setCurrentText(music.get("style", "original"))
         self.events.setRowCount(len(music["events"]))
         for i, event in enumerate(music["events"]):
             for j, key in enumerate(("mode", "text", "beat", "beats", "note")):
@@ -220,6 +240,11 @@ class Studio(QMainWindow):
             voice.setCurrentText(event.get("voice", "female"))
             voice.activated.connect(lambda _, n=i, box=voice: self.change_voice(n, box.currentText()))
             self.events.setCellWidget(i, 6, voice)
+            nuance = QComboBox()
+            nuance.addItems(list(choir.NUANCES))
+            nuance.setCurrentText(event.get("nuance", "natural"))
+            nuance.activated.connect(lambda _, n=i, box=nuance: self.change_nuance(n, box.currentText()))
+            self.events.setCellWidget(i, 7, nuance)
         self.ready = True
         self.preview()
 
@@ -288,9 +313,31 @@ class Studio(QMainWindow):
             self.refresh()
             self.statusBar().showMessage("Invalid vocal value")
 
+    def apply_style(self):
+        d = copy.deepcopy(self.project)
+        choir.arrange(d["score"], self.style_preset.currentText())
+        self.commit(d)
+
+    def change_nuance(self, i, name):
+        d = copy.deepcopy(self.project)
+        d["score"]["events"][i]["nuance"] = name
+        self.commit(d)
+
+    def selected_parts(self, event):
+        group = self.cast.currentText()
+        if group == "custom":
+            group = [k for k, action in self.sections.items() if action.isChecked()]
+            if not group:
+                self.statusBar().showMessage("Select at least one section")
+                return []
+        return score.parts(event, group)
+
     def change_voice(self, i, name):
         d = copy.deepcopy(self.project)
-        d["score"]["events"][i]["voice"] = name
+        event = d["score"]["events"][i]
+        event["voice"] = name
+        if name in choir.REGISTERS:
+            event["note"] = choir.fit(event["note"], name)
         self.commit(d)
 
     def revoice(self):
@@ -298,14 +345,17 @@ class Studio(QMainWindow):
         if i >= 0:
             d = copy.deepcopy(self.project)
             events = d["score"]["events"]
-            events[i:i+1] = score.parts(events[i], self.cast.currentText())
+            replacement = self.selected_parts(events[i])
+            if not replacement:
+                return
+            events[i:i+1] = replacement
             self.commit(d)
 
     def add_event(self):
         d = copy.deepcopy(self.project)
         event = dict(mode="sing", text="Dream", note=60,
                      beat=self.seek.value()*d["bpm"]//60000, beats=1)
-        d["score"]["events"].extend(score.parts(event, self.cast.currentText()))
+        d["score"]["events"].extend(self.selected_parts(event))
         self.commit(d)
         self.events.scrollToBottom()
 

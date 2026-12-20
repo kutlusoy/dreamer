@@ -8,6 +8,8 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 import numpy as np
 
+from dreamer import choir
+
 RATE = 48000
 LEVELS = dict(drums=100, bass=100, lead=100, voice=85)
 
@@ -21,8 +23,10 @@ def validate(score):
     def bounded(x, low, high):
         return type(x) in (float, int) and low <= x <= high
 
-    if not isinstance(score, dict) or score.keys() != default().keys():
+    if not isinstance(score, dict) or set(score) - {"style"} != default().keys():
         raise ValueError("Expected levels, chords, melody and events")
+    if score.get("style", "original") not in tuple(choir.STYLES):
+        raise ValueError("Unknown musical style")
     levels = score["levels"]
     if (not isinstance(levels, dict) or levels.keys() != LEVELS.keys()
             or any(type(v) != int or not 0 <= v <= 100 for v in levels.values())):
@@ -38,7 +42,8 @@ def validate(score):
     for e in events:
         if (not isinstance(e, dict) or e.get("voice", "female") not in tuple(VOICES)
                 or type(e.get("level", 100)) != int or not 0 <= e.get("level", 100) <= 100
-                or set(e) - {"voice", "level"} != {"mode", "text", "beat", "beats", "note"}
+                or e.get("nuance", "natural") not in tuple(choir.NUANCES)
+                or set(e) - {"voice", "level", "nuance"} != {"mode", "text", "beat", "beats", "note"}
                 or e["mode"] not in ("sing", "say") or not isinstance(e["text"], str)
                 or not e["text"].strip() or len(e["text"]) > 120 or not e["text"].isascii()
                 or not e["text"].isprintable() or not bounded(e["beat"], 0, 2200)
@@ -48,18 +53,21 @@ def validate(score):
 
 
 VOICES = {"female": "slt", "male": "rms"}
+VOICES.update({k: VOICES[v.model] for k, v in choir.REGISTERS.items()})
 ENSEMBLES = {
     "duet": [("male", -5), ("female", 0)],
-    "choir": [("male", -12), ("male", -5), ("female", 0), ("female", 3)],
 }
 
 
 def parts(event, group):
     """Expand a preset to independent editable notes, keeping intervals intact."""
+    if group == "choir":
+        group = "satb"
+    if not isinstance(group, str) or group in choir.REGISTERS or group in choir.GROUPS:
+        return choir.voices(event, group)
     if group not in ENSEMBLES:
         return [dict(event, voice=group)]
-    # Spoken voices have no MIDI pitch. Avoid doubling identical speech.
-    notes = ENSEMBLES["duet" if event["mode"] == "say" else group]
+    notes = ENSEMBLES[group]
     root = min(84 - max(n for _, n in notes), max(36 - min(n for _, n in notes), event["note"]))
     level = round(event.get("level", 100) / len(notes)**.5)
     return [dict(event, note=root + offset, voice=voice, level=level)
@@ -69,15 +77,31 @@ def parts(event, group):
 def keywords(prompt, project):
     s = default()
     beat = 0
-    cast = r"male|female|männlich|weiblich|duett?|choir|chor"
+    words = re.sub(r'"[^"]*"', '', prompt.lower())
+    aliases = {"männlich": "male", "weiblich": "female", "duett": "duet", "chor": "satb",
+               "choir": "satb", "sopran": "soprano", "alt": "alto", "bariton": "baritone",
+               "kontraalt": "contralto", "mezzosopran": "mezzo", "vollchor": "full choir"}
+    styles = {"barock": "baroque", "klassik": "classical", **{k:k for k in choir.STYLES}}
+    tokens = re.findall(r"\w+", words)
+    style = next((styles[k] for k in tokens if k in styles), None)
+    if style:
+        choir.arrange(s, style)
+        if not re.search(r"\d+\s*bpm", words):
+            project["bpm"] = choir.STYLES[style].bpm
+    nuance = next((k for k in tokens if k in choir.NUANCES), None)
+    names = "|".join([*aliases, *VOICES, "duet", *choir.GROUPS])
+    cast = rf"(?:{names})(?:\+(?:{names})){{0,7}}"
     pattern = (rf'\b(?:({cast})\s+)?(?:(say|sing|sprich|singe?)\b\s*)?'
                rf'(?:({cast})\b)?\s*:?\s*"([^"]+)"')
-    aliases = {"männlich": "male", "weiblich": "female", "duett": "duet", "chor": "choir"}
     for before, mode, after, line in re.findall(pattern, prompt, re.I):
         if not (before or mode or after):
             continue
         name = (before or after or "female").lower()
         group = aliases.get(name, name)
+        if "+" in name:
+            group = [aliases.get(k, k) for k in name.split("+")]
+            if not all(k in choir.REGISTERS for k in group):
+                raise ValueError("Combine named choir sections only")
         spoken = mode.lower() in ("say", "sprich")
         for i, word in enumerate([line] if spoken else line.split()):
             length = min(16, max(2, len(word.split()))) if spoken else 1
@@ -86,6 +110,8 @@ def keywords(prompt, project):
                 note -= 12
             event = dict(mode="say" if spoken else "sing", text=word,
                          beat=beat, beats=length, note=note)
+            if nuance:
+                event["nuance"] = nuance
             s["events"].extend(parts(event, group))
             beat += length
     return s
@@ -127,7 +153,7 @@ def speech(text, voice="female"):
     return x[active[0]:active[-1]+1]
 
 
-def sing(x, note, count):
+def sing(x, note, count, register=None, depth=.04):
     # Transfer the time-varying spectral envelope to a pitched sawtooth.
     size, hop = 2048, 512
     window = np.hanning(size)
@@ -135,10 +161,14 @@ def sing(x, note, count):
     spectrum = abs(np.fft.rfft(frames * window))
     bands = np.arange(0, size//2, 8)
     envelope = np.sqrt(np.add.reduceat(spectrum**2, bands, axis=1))
+    if register:
+        axis = np.arange(envelope.shape[1])
+        envelope = np.array([np.interp(axis/register.formant, axis, band, right=0)
+                             for band in envelope])
     output = np.zeros(count + size)
     t = np.arange(count + size) / RATE
     pitch = 440 * 2**((note-69)/12)
-    carrier = ((pitch*t + .04*np.sin(2*np.pi*5*t)) % 1) - .5
+    carrier = ((pitch*t + depth*np.sin(2*np.pi*(register.rate if register else 5)*t)) % 1) - .5
     scale = len(frames) / max(1, count/hop)
     for start in range(0, count, hop):
         idx = min(len(frames)-1, int(start/hop*scale))
@@ -155,6 +185,7 @@ def vocals(project, score):
     track = np.zeros(RATE*project["seconds"], dtype="f")
     samples = RATE*60/project["bpm"]
     cache = {}
+    style = choir.STYLES[score.get("style", "original")]
     for e in score["events"]:
         start = round(e["beat"]*samples)
         count = min(round(e["beats"]*samples), len(track)-start)
@@ -163,14 +194,26 @@ def vocals(project, score):
         level = e.get("level", 100)/100
         if not level:
             continue
-        key = (e["text"], e.get("voice", "female"))
+        gain, slope, gate, vibrato = choir.NUANCES[e.get("nuance", "natural")]
+        register = choir.REGISTERS.get(e.get("voice"))
+        key = (e["text"], register.model if register else e.get("voice", "female"))
         if key not in cache:
             cache[key] = speech(*key)
         x = cache[key]
         if e["mode"] == "sing":
-            x = sing(x, e["note"], count)
+            count = max(1, round(count*min(1, style.gate*gate)))
+            x = sing(x, e["note"], count, register, style.vibrato*vibrato)
         else:
+            if register:
+                x = np.interp(np.arange(0, len(x), register.formant), np.arange(len(x)), x)
             x = x[:count]
         fade = np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1])/240)
+        fade *= np.linspace(gain, gain*slope, len(x))
+        attack = style.attack_ms
+        if e.get("nuance") == "legato":
+            attack = max(attack, 35)
+            fade *= np.minimum(1, np.arange(len(x), 0, -1)/(.04*RATE))
+        if attack > 5:
+            fade *= np.minimum(1, np.arange(len(x))/(attack*RATE/1000))
         track[start:start+len(x)] += level*fade*x*(.18/max(.01, np.sqrt(np.mean(x*x))))
     return track

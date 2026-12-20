@@ -9,6 +9,7 @@ Create procedural music videos and small executable demos on your computer. Drea
 | Goal | Start here |
 | --- | --- |
 | Edit visuals, music and vocals in a desktop window | [Studio setup and controls](docs/studio.md) |
+| Arrange vocal sections and musical styles | [Choir and expression](docs/choir.md) |
 | Give a creative brief to a coding agent | [Agent and Docker workflow](docs/agents.md) |
 | Render locally or use Python | [CLI and Python API](docs/cli.md) |
 | Build a small standalone player | [Native export](docs/native.md) |

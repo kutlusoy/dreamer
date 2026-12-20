@@ -62,7 +62,11 @@ Use at most 256 events. Beat is zero-based (0–2200), beats is duration (0.125�
 
 ### Casting and harmony
 
-For both say and sing, set optional voice to "male" (RMS) or "female" (SLT, default) and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use examples/ensemble.json as a worked example. Preserve each part for later edits.
+For both say and sing, set optional voice to "male" (RMS), "female" (SLT, default) or a register below and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use examples/ensemble.json as a worked example. Preserve each part for later edits.
+
+Use one row per part. Choose soprano (60–84), mezzo (57–79), alto (53–74), contralto (52–72), countertenor (55–76), tenor (48–69), baritone (43–64) or bass (36–60). SATB uses soprano, alto, tenor, bass. Respect a requested subset. For a full choir use all eight profiles. Set optional event nuance to natural, piano, forte, crescendo, diminuendo, staccato, legato or straight. Use level changes for longer dynamics. These are digital timbres derived from two sources.
+
+Set optional score.style to original, baroque, classical, rock or ambient. Write the actual levels, chords, melody and notes to match the request. Style controls phrasing, explicit patterns control accompaniment. Prefer detached arpeggios for baroque, soft broken chords for classical, accented drums and fifths for rock and slow spacious patterns for ambient. See docs/choir.md and examples/choir.json.
 
 ## Native delivery
 

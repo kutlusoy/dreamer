@@ -10,7 +10,7 @@ jobs:
       - name: Produce a vocal demo in an isolated container
         run: |
           export DREAMER_UID=$(id -u) DREAMER_GID=$(id -g)
-          cp examples/ensemble.json projects/song.json
+          cp examples/choir.json projects/song.json
           docker compose run --build --rm -T render --spec /projects/song.json --name smoke --width 320 --height 180 --fps 12
           for file in project.json demo.mp4 soundtrack.wav demo-linux demo.exe manifest.json; do
             test -s "output/smoke/$file"
