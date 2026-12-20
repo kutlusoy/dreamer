@@ -6,7 +6,7 @@ Download media directly from each folder or play it locally after cloning. The J
 
 | Sample | Listen or watch | Project and source |
 | --- | --- | --- |
-| Meridian · 32 s | [Film](meridian/Meridian.mp4) · [Overture MP3](meridian/Overture.mp3) · [WAV](meridian/Overture.wav) | [Score](meridian/Meridian.json) · [3D renderer and build notes](meridian/) |
+| Meridian · 32 s | [Download MP4 · 7 MB](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian-mobile.mp4) · [Original](meridian/Meridian.mp4) · [Overture MP3](meridian/Overture.mp3) · [WAV](meridian/Overture.wav) | [Score](meridian/Meridian.json) · [3D renderer and build notes](meridian/) |
 | First Light · 43 s | [MP3](first-light/First-Light.mp3) · [WAV](first-light/First-Light.wav) | [Score](first-light/First-Light.json) · [Composer](first-light/compose.py) |
 | Black Tide · 59 s | [MP3](black-tide/Black-Tide.mp3) · [WAV](black-tide/Black-Tide.wav) | [Score](black-tide/Black-Tide.json) · [Composer](black-tide/compose.py) |
 | Voices | [Classic](voices/ensemble-classic.mp3) · [Piper + WORLD](voices/ensemble-piper-world.mp3) · [All MP3 and WAV pairs](voices/) | [Ensemble](../examples/ensemble.json) · [Choir](../examples/choir.json) · [Renderer](voices/render.py) |

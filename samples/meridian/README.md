@@ -1,4 +1,7 @@
 # Meridian
+
+[Download the 32-second film (7 MB)](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian-mobile.mp4) or [download the 720p original](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian.mp4). If GitHub cannot preview the video, open the downloaded MP4 in your video player.
+
 Run from samples/meridian in the Dreamer checkout.
 On Linux install Dreamer's Python requirements, scipy, Pillow, DejaVu Sans, g++, FFmpeg, FluidSynth and TimGM6mb as the default GM bank. Run from this directory.
 
