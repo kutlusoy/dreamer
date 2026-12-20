@@ -26,3 +26,24 @@ class TestRender(unittest.TestCase):
             video, audio = json.loads(result)["streams"]
             self.assertEqual((video["nb_frames"],audio["channels"]), ("24",2))
             self.assertEqual(float(audio["duration"]), 1.0)
+
+
+class TestOperators(unittest.TestCase):
+    def test_stack(self):
+        project = pf.plan("1 second tunnel mirror echo")
+        pf.validate(project)
+        node = project["scenes"][0]
+        self.assertEqual([op["type"] for op in node["ops"]], ["mirror", "echo"])
+        first = pf.frame(project, 160, 90, .5)
+        node["ops"].reverse()
+        self.assertNotEqual(first, pf.frame(project, 160, 90, .5))
+        node["ops"].clear()
+        self.assertEqual(pf.frame(project, 160, 90, .5),
+                         pf.frame(project | {"scenes": ["tunnel"]}, 160, 90, .5))
+
+    def test_bad_ops(self):
+        for ops in [[{"type": "invert", "amount": 101}], [None],
+                    [{"type": "other", "amount": 1}],
+                    [{"type": "mirror", "amount": 50}] * 13]:
+            with self.assertRaises(ValueError):
+                pf.validate(pf.plan("orbit") | {"scenes": [{"source": "orbit", "ops": ops}]})

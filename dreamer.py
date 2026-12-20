@@ -25,12 +25,26 @@ def plan(prompt):
             for m in re.finditer(pattern, p)]
     tempo = re.search(r'(\d+)\s*bpm', p)
     duration = re.search(r'(\d+)\s*(?:s\b|sek|sec)', p)
+    scenes = [name for _, name in sorted(hits)] or list(EFFECTS)
+    ops = [{"type": m[0], "amount": OPERATORS[m[0]]}
+           for m in re.finditer(r"\b(?:" + "|".join(OPERATORS) + r")\b", p)]
+    if ops:
+        scenes = [dict(source=name, ops=[op.copy() for op in ops]) for name in scenes]
     return dict(seconds=int(duration[1]) if duration else 12,
                 bpm=int(tempo[1]) if tempo else 120,
                 seed=int(hashlib.sha256(p.encode()).hexdigest()[:7], 16),
                 palette="fire" if re.search("feuer|fire|gold|orange", p) else
                 "ice" if re.search("eis|ice|türkis|cyan", p) else "neon",
-                scenes=[name for _, name in sorted(hits)] or list(EFFECTS))
+                scenes=scenes)
+
+
+OPERATORS = {"mirror": 100, "echo": 45, "invert": 100, "scanlines": 40}
+
+
+def stack(scene):
+    if isinstance(scene, str):
+        return {"source": scene, "ops": []}
+    return scene
 
 
 def validate(d):
@@ -41,9 +55,40 @@ def validate(d):
         if type(d[k]) != int or not lo <= d[k] <= hi:
             raise ValueError(f"{k} must be an integer in {lo}..{hi}")
     if (d["palette"] not in list(COLORS) or type(d["scenes"]) != list
-            or not 1 <= len(d["scenes"]) <= 64
-            or any(s not in list(EFFECTS) for s in d["scenes"])):
+            or not 1 <= len(d["scenes"]) <= 64):
         raise ValueError("Invalid palette or scenes")
+    for item in d["scenes"]:
+        node = stack(item)
+        if (not isinstance(node, dict) or set(node) != {"source", "ops"}
+                or node["source"] not in list(EFFECTS)
+                or not isinstance(node["ops"], list) or len(node["ops"]) > 12):
+            raise ValueError("Expected a source and up to 12 operators per scene")
+        for op in node["ops"]:
+            if (not isinstance(op, dict) or set(op) != {"type", "amount"}
+                    or op["type"] not in list(OPERATORS)
+                    or type(op["amount"]) != int or not 0 <= op["amount"] <= 100):
+                raise ValueError("Invalid operator or amount (0–100)")
+
+
+def apply_ops(image, ops):
+    for op in ops:
+        amount = np.float32(op["amount"] / 100)
+        if not amount:
+            continue
+        kind = op["type"]
+        if kind == "scanlines":
+            image[1::2] = image[1::2] * (1 - amount)
+            continue
+        if kind == "mirror":
+            half = image.shape[1] // 2
+            target = image[:, -half:]
+            effect = image[:, :half][:, ::-1]
+        else:
+            target = image
+            effect = (255 - image if kind == "invert" else
+                      np.roll(image, image.shape[1] // 14, axis=1))
+        target[:] = target * (1 - amount) + effect * amount
+    return image
 
 
 def soundtrack(d, path):
@@ -75,7 +120,8 @@ def frame(d, w, h, t):
     b = t*d["bpm"]/60
     pulse = exp(-6*(b%1))
     pos = t/d["seconds"]*len(d["scenes"])
-    scene = d["scenes"][int(pos)]
+    node = stack(d["scenes"][int(pos)])
+    scene = node["source"]
     a = .35*t + d["seed"]%100
     c, e = np.array(COLORS[d["palette"]], dtype="f")
     output = np.empty((h,w,3), dtype="uint8")
@@ -111,7 +157,7 @@ def frame(d, w, h, t):
         rgb = c+(e-c)*hue[...,None]
         intensity = (light*(1+.35*pulse)+stars+.045*exp(-r))*gain
         output[i:i+128] = np.clip(rgb*intensity[...,None]+[3,4,13],0,255)
-    return output.tobytes()
+    return apply_ops(output, node["ops"]).tobytes()
 
 
 def render(d, output, width=1280, height=720, fps=30, workers=None):

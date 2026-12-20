@@ -17,6 +17,19 @@ python dreamer.py --prompt "12 seconds neon tunnel aurora orbit 120 BPM" --outpu
 
 Open `demo.mp4` to watch three four-second scenes at 1280×720 and 30 fps. Choose a new filename for each render. Dreamer preserves existing files.
 
+## Edit visually in Dreamer Studio
+
+![Dreamer Studio with operator stack and timeline](studio.png)
+
+After installing the dependencies above, run `python studio.py` and open [Dreamer Studio](http://127.0.0.1:8765) on the same computer. Keep the terminal running until you finish. Press Ctrl+C to stop the server.
+
+1. Choose **Open JSON** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Build from keywords**. This replaces the current timeline. Undo restores the previous project.
+2. Select a scene in the timeline. Change its source, add operators and adjust their strength from 0 to 100. The arrows change processing order. Duplicate a scene to try a variation.
+3. Scrub or play from the current position. Audio drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
+4. **Save JSON** downloads the editable project. Save before closing the tab. **Export MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved JSON.
+
+Studio uses a linear stack per scene. Mirror reflects the left half, echo blends a horizontally shifted copy, invert reverses colors, and scanlines darken alternate rows. The keyword parser applies named operators to all scenes in prompt order. For different effects per scene, edit the stacks or ask an agent to write them.
+
 ## Direct a demo with an AI agent
 
 Open this repository in a coding agent with terminal access and try this request.
@@ -59,6 +72,6 @@ render(demo, "night.mp4", width=1280, height=720, fps=30)
 
 NumPy processes each frame in strips. Worker threads render frames in parallel while FFmpeg encodes the video. Dreamer picks a worker count based on CPU availability and frame size. Try `--workers 2` to limit memory use on machines with many cores. Higher resolutions and frame rates take longer to render.
 
-Dreamer exports video files. Real-time playback and a graphical editor are currently unavailable.
+Studio and the CLI use the same Python renderer. The editor runs on the loopback interface and requires no cloud service.
 
 Run `python -m unittest` to test prompt parsing, validation and MP4 export.
