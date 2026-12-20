@@ -20,10 +20,6 @@ void sprint(){
  V shoulder=hip+up*.558;
  V side=(X+D*twist-Y*tilt).unit(),rear=cross(up,side).unit();
  const C hair=0x251d3c,skin=0xffbc92,red=0xe62541,dark=0x1b1935,teal=0x136e83;
- for(int i=0;i<24;i++){
-  float a=i*.2617994,b=a+.2617994;
-  quad(f(x,.016),f(x+.37*cosf(a),.016,.53*sinf(a)),f(x+.37*cosf(b),.016,.53*sinf(b)),f(x,.016),0x393e59);
- }
  for(int k:{-1,1}){
   float q=fmodf(secondsNow*2.3f+(k>0?.5f:0),1.f);
   Step g=foot(q);

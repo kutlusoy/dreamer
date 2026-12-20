@@ -27,6 +27,7 @@ V project(V p){
  V a=p-cam;float z=a.dot(F);float f=485/max(.055f,z);
  return {W*.5f+a.dot(R)*f,H*.5f-a.dot(U)*f,z<.05f?-1.f:1/z};
 }
+#include "night.h"
 void tri(V a,V b,V c,C col){
  if(min({a.z,b.z,c.z})<0)return;
  if(a.y>b.y)swap(a,b);if(b.y>c.y)swap(b,c);if(a.y>b.y)swap(a,b);
@@ -39,11 +40,32 @@ void tri(V a,V b,V c,C col){
   if(l>r){swap(l,r);swap(zl,zr);}
   int i=max(0,(int)ceilf(l)),end=min(W,(int)ceilf(r));if(i>=end)continue;
   float step=(zr-zl)/(r-l),z=zl+step*(i-l);
+  if(casting){
+   for(int j=y*W+i;j<y*W+end;j++,z+=step)
+    if(z>depth[j])mask[j]=1;
+   continue;
+  }
   for(int j=y*W+i;j<y*W+end;j++,z+=step)if(z>depth[j]){depth[j]=z;pix[j]=col;}
  }
 }
 void quad(V a,V b,V c,V d,C color){
- if(!hero)color=blend(color,0xffe2ce,1.05f*sat(((a-cam).dot(F)-10)/92));
+ if(casting){
+  a=castPoint(a);b=castPoint(b);c=castPoint(c);d=castPoint(d);
+  tri(a,b,c,0);tri(a,c,d,0);return;
+ }
+ if(!hero){
+  if(mirrorPass){
+   if(max({a.y,b.y,c.y,d.y})<.19)return;
+   a.y=-a.y;b.y=-b.y;c.y=-c.y;d.y=-d.y;
+  }
+  color=blend(color>0xffffff?color&0xffffff:neon(color),0x483470,.92f*sat(((a-cam).dot(F)-14)/79));
+ }else{
+  V normal=cross(b-a,d-a).unit();
+  if(normal.dot(cam-a)<0)normal=normal*(-1);
+  float side=normal.dot(R);
+  color=blend(color,0x141034,.22);
+  color=addLight(color,side>0?0xff1677:0x00ceff,.46f*side*side+.05);
+ }
  a=project(a);b=project(b);c=project(c);d=project(d);
  tri(a,b,c,color);tri(a,c,d,color);
 }
@@ -140,8 +162,16 @@ void street(){
       for(int m=-3;m<=3;m+=2){
        box(f,k*7.35,y+.14,m,.15,1.25,1.59,rand1(id+m+row)>.74?0xffdb9f:0x78acbf);
       }
-      box(f,k*7.38,y-.13,0,.57,.17,8,cream);
+      box(f,k*7.38,y-.13,0,.57,.17,8,0x56619c);
      }
+     C light=0x1000000|(k<0?(id%3?0x21eaff:0x9164ff):(id%3?0xff2375:0xff863c));
+     quad(f(k*5.7,2.44,-4),f(k*5.7,2.44,4),f(k*5.7,2.59,4),f(k*5.7,2.59,-4),light);
+     quad(f(k*5.68,3.8,-2.23),f(k*6.02,3.8,-2.23),f(k*6.02,6.32,-2.23),f(k*5.68,6.32,-2.23),light);
+     quad(f(k*7.02,6,-4),f(k*7.02,6,4),f(k*7.02,6.19,4),f(k*7.02,6.19,-4),light);
+     box(f,k*5.77,2.52,0,.12,.128,7.99,light);
+     box(f,k*6.92,3.55,0,.18,.079,7.99,light);
+     box(f,k*6.19,3.83,-2.16,.11,2.51,.1,light);
+     box(f,k*6.92,6.11,0,.08,.19,7.92,light);
      box(f,k*7.18,2.82,0,.81,.82,7.96,palette[id%6]);
      for(int m=-5;m<=5;m++)box(f,k*6.49,2.59,m*.68,1.42,.24,.68,m%2?cream:palette[id%6]);
      box(f,k*6.45,3.85,-2,1.4,2.41,.2,palette[(id+3)%6]);
@@ -228,14 +258,33 @@ void frame(int index){
  R=cross(Y,F).unit();U=cross(F,R);
  float lean=.25*(road(S+3).z-road(S-2).z).dot(R);
  R=R*cosf(lean)+U*sinf(lean);U=cross(F,R);
+ hero=false;mirrorPass=true;
+ fill(pix,pix+N,0x080c24);fill(depth,depth+N,0);
+ street();obstacles();
+ copy(pix,pix+N,reflection);mirrorPass=false;
  fill(depth,depth+N,0);
- for(int y=0;y<H;y++)fill(pix+y*W,pix+(y+1)*W,blend(0x43b9eb,0xffebce,y/212.f));
+ for(int y=0;y<H;y++)fill(pix+y*W,pix+(y+1)*W,blend(0x06082c,0x573571,y/212.f));
  hero=false;street();obstacles();
+ wet();shine();
  exposure(index);
  copy(blurred,blurred+N,pix);
  copy(depth,depth+N,back);
- hero=true;sprint();
- float sunset=ease((secondsNow-60)/57),fade=ease(secondsNow*2)*ease((120-secondsNow)*1.25);
+ hero=true;casting=true;
+ float t=(S-4)/8,phase=t-floorf(t);
+ int width=7+int(8*jump(S));
+ for(int k=0;k<2;k++){
+  int id=int(floorf(t))+k;
+  lamp=road(4+8*id)(id%2?3.6:-3.6,5.6);
+  fill(mask,mask+N,0);
+  sprint();
+  filterMask(mask,temp,width,1);filterMask(temp,soft,width,W);
+  filterMask(soft,temp,width,1);filterMask(temp,mask,width,W);
+  float opacity=(k?ease(phase):1-ease(phase))*(.69-.25*jump(S));
+  for(int i=0;i<N;i++)if(mask[i]>.001)
+   pix[i]=blend(pix[i],0x03051b,opacity*(.78*mask[i]+.22*soft[i]));
+ }
+ casting=false;sprint();
+ float sunset=0,fade=ease(secondsNow*2)*ease((120-secondsNow)*1.25);
  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
   int i=y*W+x;
   if(depth[i]>back[i] && depth[i]-min({depth[i-1],depth[i+1],depth[i-W],depth[i+W]})>.026)
