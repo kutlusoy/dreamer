@@ -1,4 +1,17 @@
-# Crossfire
+# Crossfire • Cinema
+
+[Watch the 30-second widescreen cut](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/crossfire/Cinema.mp4) · [Stereo mix](Cinema.mp3)
+
+![Selected shots](Cinema.jpg)
+
+The 1152 × 480 cut uses a three-second establishing shot, separate blade ignitions, depth-based focus, bloom and a half-speed final clash. The score is shared with the original. The soundstage script adds the hangar bed, ignition sweeps, bass hits and a stereo reverb tail. The camera and sound timelines share the last contact at 25.25 seconds.
+
+Use the dependencies below plus DejaVu Sans and FFmpeg with drawtext. These commands replace Cinema.mp3 and Cinema.mp4.
+
+    PYTHONPATH=../.. python score.py --cinema
+    bash cinema.sh
+
+## Original cut
 
 [Watch the 24-second film](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/crossfire/Crossfire.mp4) · [Music and effects](Crossfire.mp3) · [Studio score](Crossfire.json)
 

@@ -1,5 +1,5 @@
 """Crossfire: 120 BPM string ostinato and synthesized blade effects."""
-import json, subprocess, tempfile
+import sys, json, subprocess, tempfile
 from pathlib import Path
 import numpy as np
 from scipy.io.wavfile import read, write
@@ -37,7 +37,9 @@ for bar,root in enumerate([38,38,39,34,33,38,31,34,39,38,33,38]):
     if bar in (4,8,10):
         for j in range(12):note(9,b+2.5+j*.125,.09,38,44+j*6)
 engine.validate(p)
-Path('Crossfire.json').write_text(json.dumps(p,indent=2))
+cinema = '--cinema' in sys.argv
+if not cinema:
+    Path('Crossfire.json').write_text(json.dumps(p,indent=2))
 with tempfile.TemporaryDirectory() as work:
     dry=Path(work)/'music.wav'
     engine.soundtrack(p,dry)
@@ -70,4 +72,7 @@ for ms,gain in [(56,.19),(103,.13),(176,.08),(263,.05)]:
     fx[delay:]+=fx[:-delay,::-1]*gain
 mix=np.tanh(1.43*(x+fx))
 mix*=np.clip((24-t)*1.5,0,1)[:,None]*np.minimum(1,t*5)[:,None]
-subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(sr),'-ac','2','-i','-','-b:a','224k','Crossfire.mp3'],input=(mix*29800).astype('<i2').tobytes(),check=True)
+if cinema:
+    from soundstage import master
+    mix=master(x,fx,sr)
+subprocess.run(['ffmpeg','-v','error','-y','-f','s16le','-ar',str(sr),'-ac','2','-i','-','-b:a','224k','Cinema.mp3' if cinema else 'Crossfire.mp3'],input=(mix*29800).astype('<i2').tobytes(),check=True)

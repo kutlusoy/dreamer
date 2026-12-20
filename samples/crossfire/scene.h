@@ -78,7 +78,7 @@ void oval(V p,V axis,V across,float length,float width,float height,C c,bool emi
     for(int k=0;k<2;k++){
      V line=tip[k]-blade[k],a=blade[k]-world;
      V l=a+line*sat(-a.dot(line)/line.dot(line));
-     col=add(col,glow[k],.38*sat(n.dot(l.unit()))/(.34+l.dot(l)));
+     col=add(col,glow[k],(.38*sat(line.dot(line)*2))*sat(n.dot(l.unit()))/(.34+l.dot(l)));
     }
     col=add(col,0xffcf76,.35*flash);
    }

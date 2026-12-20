@@ -1,6 +1,10 @@
 #include <bits/stdc++.h>
 using namespace std;
+#ifdef CINEMA
+constexpr int W=1152,H=480,N=W*H;
+#else
 constexpr int W=800,H=450,N=W*H;
+#endif
 using C=int;
 struct V{
  float x,y,z;
@@ -41,6 +45,9 @@ void tri(V a,V b,V c,C col){
  }
 }
 #include "scene.h"
+#ifdef CINEMA
+#include "cinema.h"
+#endif
 void fighter(int k){
  auto [base,f,h,hip,chest,hand,edge,lunge]=pose[k];
  C fabric=k?0x392239:0xa27b58,plate=k?0x515065:0xd9d3be,black=0x232138;
@@ -80,16 +87,32 @@ void fighter(int k){
    quad(cloth(i,b),cloth(i+1,b),cloth(i+1,b+.2),cloth(i,b+.2),i==-10||i==9?(k?0x9a193a:0xc49150):shade(fabric,.15+.46*abs(sinf(i*2.7))));
   }
  }
+#ifdef CINEMA
+ for(int side:{-1,1}){
+  V a=chest+h*(side*.176);
+  limb(a+f*.092,a-Y*.24+f*.14-h*(side*.066),.024,k?0xa02634:0xb7894e);
+  for(int j=0;j<4;j++)layer(a+f*.121-Y*(.032*j)+h*(side*.062),.022,.071,.044,plate);
+ }
+#endif
  V head=chest+Y*.254+f*.056;
  layer(chest+Y*.095,.122,.16,.15,black);
  layer(head,.193,.151,.156,plate);
  layer(head+f*.078-Y*.023,.146,.148,.113,black);
  for(int s:{-1,1}){
   V e=head+f*.194+Y*.008;
-  beam(e,e+h*(s*.107)-f*.027+Y*.027,.014,k?0xff3443:0x79faff);
+  beam(e,e+h*(s*.107)-f*.049+Y*.027,.014,k?0xff3443:0x79faff);
   layer(head+h*(s*.139),.092,.031,.081,fabric);
   limb(head+f*.102+h*(s*.107),head-Y*.141+f*.118+h*(s*.044),.037,plate);
  }
+#ifdef CINEMA
+ for(int s:{-1,1}){
+  V e=head+f*.195+Y*.006;
+  beam(e,e+h*(s*.113)-f*.049+Y*.024,.009,k?0xff4924:0x68faff);
+  for(int j=0;j<4;j++)beam(head+f*.188-Y*(.041+j*.013),head+f*.16-Y*(.041+j*.013)+h*(s*.054),.004,0x806344);
+  layer(head+h*(s*.158),.065,.017,.068,black);
+  layer(head+h*(s*.171),.033,.011,.036,k?0xd82a39:0xe9a456);
+ }
+#endif
  if(!k)for(int j=-3;j<=3;j++)limb(head+Y*.094-f*.09,head-f*.39+Y*(.021*j+.06*sinf(t*7+j)),.031,0x362439);
  else layer(head+Y*.082-f*.035,.156,.174,.168,fabric);
  for(int s:{-1,1}){
@@ -128,6 +151,9 @@ void floorRays(){
   V ceiling=p+d*(11/d.y);
   if(abs(ceiling.z)<15&&abs(ceiling.x)<19)c=add(c,0x7dc7ff,.27/(1+sq(8*remainderf(ceiling.x,4.4))));
   for(int k=0;k<2;k++){
+ #ifdef CINEMA
+   if(ignition[k]<.01)continue;
+#endif
    float m=closest(blade[k],d,p,tip[k]-blade[k]);
    c=add(c,glow[k],.53/(1+95*m)+.24/(1+1.6*(p-blade[k]).dot(p-blade[k])));
    for(int j=0;j<2;j++){
@@ -157,6 +183,9 @@ void streak(V a,V b,C color,float w,float strength){
 }
 void swords(){
  for(int k=0;k<2;k++){
+#ifdef CINEMA
+  if(ignition[k]<.01)continue;
+#endif
   fill(back,back+N,100);
   streak(blade[k],tip[k],glow[k],max(3.2f,project(blade[k]).z*lens*.028f),1);
   for(int i=0;i<N;i++)if(back[i]<28){
@@ -179,8 +208,19 @@ void swords(){
  }
 }
 void render(float now){
+#ifdef CINEMA
+ clockTime=now;t=story(now);choreograph();
+ for(int k=0;k<2;k++){
+  ignition[k]=ease((now-3.54f-.9f*k)/.27f);
+  tip[k]=mix(blade[k],tip[k],max(.001f,ignition[k]));
+ }
+#else
  t=now;choreograph();
+#endif
  V f=pose[0].dir,h=pose[0].side,center=pose[0].base+f*((pose[1].base-pose[0].base).dot(f)*.5);
+#ifdef CINEMA
+ camera(f,h,center);
+#else
  float a=0,b=4.2,y=1.15,target=1.09;
  lens=528;
  if(t<3){b=7.6-3.6*ease(t/3);y=5.1-4.15*ease(t/3);a=-2+t*.63;}
@@ -193,6 +233,7 @@ void render(float now){
  else if(t<20.6){a=1.7*cos(t*1.54);b=3.5;y=.74+.25*sin(t*2);}
  else {b=4.13-2.06*ease((t-21)/2);target=1.08+.31*ease((t-21)/2);y=1.31;}
  cam=center+f*a+h*b+Y*y;F=(center+Y*target-cam).unit();R=cross(F,Y).unit();U=cross(R,F);
+#endif
  fill(depth,depth+N,0);
  for(int j=0;j<H;j++)fill(pix+j*W,pix+(j+1)*W,blend(0x020918,0x345984,j/320.f));
  for(int j=1;j<800;j++){
@@ -205,16 +246,24 @@ void frame(int n){
  render(n/24.f);
  bool fast=abs(dt)<.29&&n!=72&&n!=240;
  if(fast){copy(pix,pix+N,blurred);render(n/24.f+.014f);}
+#ifdef CINEMA
+ develop(n,fast);
+#else
  float fade=ease(n/14.f)*ease((575-n)/19.f);
  for(int i=0;i<N;i++){
   C c=fast?blend(blurred[i],pix[i],.44):pix[i];
   rgb[3*i]=(c>>16)*fade;rgb[3*i+1]=((c>>8)&255)*fade;rgb[3*i+2]=(c&255)*fade;
  }
+#endif
  fwrite(rgb,1,sizeof rgb,stdout);
 }
 int main(int argc,char**argv){
  planSteps();
  if(argc>1)for(int j=1;j<argc;j++)frame(atoi(argv[j]));
+#ifdef CINEMA
+ else for(int j=0;j<720;j++)frame(j);
+#else
  else for(int j=0;j<576;j++)frame(j);
+#endif
  return 0;
 }
