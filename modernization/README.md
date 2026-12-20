@@ -30,7 +30,7 @@ row 2     [           timeline            ]
 
 The example shares one source between two branches. The third branch passes the orbit through unchanged. The timeline collects its three inputs from left to right. This timeline is a Dreamer extension.
 
-[connect.cpp](wz3/connect.cpp) adapts the geometric input phase of [WerkPage::Connect1](https://github.com/farbrausch/fr_public/blob/8c8f82c2ae01133370e649bbc05916e7aceecadd/werkkzeug3/werkkzeug.cpp#L5099-L5186). It indexes rows instead of bubble-sorting the page. Horizontal overlap must have positive width and the source must be exactly one row above. Hidden blocks disappear. Bypass follows the first resolved input. The limit of 256 inputs comes from kdoc.hpp. Equal X coordinates retain reverse scan order in this implementation. Avoid overlapping blocks on the same row. The original error propagation, store/load resolution in Connect2, operator classes, animation links and editor caches are outside this subset.
+[connect.cpp](wz3/connect.cpp) adapts the geometric input phase of [WerkPage::Connect1](https://github.com/farbrausch/fr_public/blob/8c8f82c2ae01133370e649bbc05916e7aceecadd/werkkzeug3/werkkzeug.cpp#L5099-L5186). It indexes rows instead of bubble-sorting the page. Horizontal overlap must have positive width and the source must be exactly one row above. Hidden blocks disappear. Bypass follows the first resolved input. The limit of 256 inputs comes from kdoc.hpp. Equal X coordinates after bypass use the original exchange order. Avoid overlapping blocks on the same row. The original error propagation, store/load resolution in Connect2, operator classes, animation links and editor caches are outside this subset.
 
 The page accepts 1–4096 blocks. Use integer x and y from 0 to 65535, positive width up to 65535, and x + width at most 65536. Hidden and bypass are optional booleans. Sources take zero inputs, image effects take one and exactly one timeline takes 1–64. Use the same effect names, strengths, project settings and optional score as Studio. There is no binary Werkkzeug project reader or graphical page editor yet.
 
@@ -51,9 +51,10 @@ git clone https://github.com/farbrausch/fr_public.git ../fr_public
 git -C ../fr_public checkout --detach 8c8f82c2ae01133370e649bbc05916e7aceecadd
 python modernization/audit.py ../fr_public
 python modernization/probe_v2.py ../fr_public
+python modernization/compare.py ../fr_public
 ```
 
-The audit reads the checkout. The optional Linux V2 probe compiles just the pinned synth_core.cpp and two headers in a temporary directory, substitutes portable calling conventions and integer widths, resolves a C++20 lerp collision and redirects debug output. It checks state size and initializes at 48 kHz. GCC on Linux x64 reported 2623056 bytes and 139 samples per synthesis frame. It does not load patches, play MIDI or enable RONAN. No upstream executables are run.
+The audit reads the checkout. After building wz3-connect, compare.py compiles the original geometric pass with minimal list and block adapters, then compares 250 deterministic pages including hidden and bypassed blocks. This comparison excludes class validation and the rest of the original editor. The optional Linux V2 probe compiles just the pinned synth_core.cpp and two headers in a temporary directory, substitutes portable calling conventions and integer widths, resolves a C++20 lerp collision and redirects debug output. It checks state size and initializes at 48 kHz. GCC on Linux x64 reported 2623056 bytes and 139 samples per synthesis frame. It does not load patches, play MIDI or enable RONAN. No upstream executables are run.
 
 ## Dependency boundaries and migration order
 

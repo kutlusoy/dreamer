@@ -44,8 +44,12 @@ int main() {
                 }
                 dst.inputs.push_back(id);
             }
-            std::stable_sort(dst.inputs.begin(), dst.inputs.end(),
-                [&](int a, int b) { return blocks[a].x < blocks[b].x; });
+            // Preserve Connect1's exchange order. Bypass can create equal X
+            // coordinates across rows, where a stable sort gives different pins.
+            for (std::size_t a = 0; a < dst.inputs.size(); ++a)
+                for (std::size_t b = a + 1; b < dst.inputs.size(); ++b)
+                    if (blocks[dst.inputs[a]].x > blocks[dst.inputs[b]].x)
+                        std::swap(dst.inputs[a], dst.inputs[b]);
         }
     }
     for (const auto& block : blocks) {

@@ -35,6 +35,11 @@ class GridTests(unittest.TestCase):
                   block(1, 2, bypass=True), block(1, 3), block(3, 1, bypass=True), block(3, 2)]
         self.assertEqual(wz3grid.connect(blocks, self.binary), [[], [], [0, 1], [0], [0], [], []])
 
+    def test_equal_x_after_bypass(self):
+        blocks = [block(0, 1), block(2, 1), block(2, 0, 2),
+                  block(3, 1, bypass=True), block(0, 2, 4)]
+        self.assertEqual(wz3grid.connect(blocks, self.binary)[4], [0, 1, 2])
+
     def test_limit(self):
         with self.assertRaisesRegex(ValueError, "Input limit"):
             wz3grid.connect([block(i, 0) for i in range(257)]+[block(0, 1, 257)], self.binary)
