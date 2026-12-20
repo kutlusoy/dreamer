@@ -77,3 +77,5 @@ Available IDs include violin, viola, cello, double_bass, harp, strings, grand_pi
 ## Native delivery
 
 For a requested executable keep the editable JSON and run python -m dreamer.native scene.json demo.exe --target windows for Windows x64 or python -m dreamer.native scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
+
+For local Python renders only, requests for Piper can set score.vocal_engine to "piper-world" after configuring the optional dependencies and voice files in docs/choir.md. Otherwise omit this field.

@@ -23,10 +23,12 @@ def validate(score):
     def bounded(x, low, high):
         return type(x) in (float, int) and low <= x <= high
 
-    if not isinstance(score, dict) or set(score) - {"style", "tracks", "bank"} != default().keys():
+    if not isinstance(score, dict) or set(score) - {"style", "tracks", "bank", "vocal_engine"} != default().keys():
         raise ValueError("Expected levels, chords, melody and events")
     if score.get("style", "original") not in tuple(choir.STYLES):
         raise ValueError("Unknown musical style")
+    if score.get("vocal_engine", "classic") not in ("classic", "piper-world"):
+        raise ValueError("Unknown vocal engine")
     instruments.validate(score)
     levels = score["levels"]
     if (not isinstance(levels, dict) or levels.keys() != LEVELS.keys()
@@ -89,6 +91,8 @@ def keywords(prompt, project):
         choir.arrange(s, style)
         if not re.search(r"\d+\s*bpm", words):
             project["bpm"] = choir.STYLES[style].bpm
+    if "piper" in tokens:
+        s["vocal_engine"] = "piper-world"
     tracks = instruments.sketch(words, project)
     if tracks:
         s["tracks"] = tracks
@@ -192,6 +196,10 @@ def vocals(project, score):
     samples = RATE*60/project["bpm"]
     cache = {}
     style = choir.STYLES[score.get("style", "original")]
+    performer = None
+    if score.get("vocal_engine") == "piper-world" and score["events"]:
+        from dreamer.expressive import Performer
+        performer = Performer(RATE)
     for e in score["events"]:
         start = round(e["beat"]*samples)
         count = min(round(e["beats"]*samples), len(track)-start)
@@ -203,16 +211,21 @@ def vocals(project, score):
         gain, slope, gate, vibrato = choir.NUANCES[e.get("nuance", "natural")]
         register = choir.REGISTERS.get(e.get("voice"))
         key = (e["text"], register.model if register else e.get("voice", "female"))
-        if key not in cache:
-            cache[key] = speech(*key)
-        x = cache[key]
-        if e["mode"] == "sing":
+        note = e["note"] if e["mode"] == "sing" else None
+        if note is not None:
             count = max(1, round(count*min(1, style.gate*gate)))
-            x = sing(x, e["note"], count, register, style.vibrato*vibrato)
+        if performer:
+            x = performer.render(key, count, note, register, style.vibrato*vibrato)
         else:
-            if register:
-                x = np.interp(np.arange(0, len(x), register.formant), np.arange(len(x)), x)
-            x = x[:count]
+            if key not in cache:
+                cache[key] = speech(*key)
+            x = cache[key]
+            if note is not None:
+                x = sing(x, note, count, register, style.vibrato*vibrato)
+            else:
+                if register:
+                    x = np.interp(np.arange(0, len(x), register.formant), np.arange(len(x)), x)
+                x = x[:count]
         fade = np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1])/240)
         fade *= np.linspace(gain, gain*slope, len(x))
         attack = style.attack_ms

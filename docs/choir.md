@@ -44,3 +44,28 @@ In **Mixer & notes**, select a musical style and click **Apply arrangement**. Th
 | ambient | 72 | Sparse percussion, slow attacks and wide intervals |
 
 These presets use Dreamer's electronic instruments. They approximate arrangement and vocal phrasing rather than simulating acoustic orchestras. JSON stores the style and the editable backing patterns separately. For hand-authored projects, changing the style field alone changes phrasing and preserves written patterns.
+
+## Experimental CPU voices
+
+In a local Python environment install the base requirements and run
+`python -m pip install -r packaging/voice-requirements.txt`.
+Building pyworld from source may require a C++ compiler. Choose licensed English
+[Piper voices](https://huggingface.co/rhasspy/piper-voices) with matching
+`.onnx.json` files next to each `.onnx`. Set the environment before launching Studio or the CLI.
+
+```sh
+export DREAMER_PIPER_FEMALE=/path/to/female.onnx
+export DREAMER_PIPER_MALE=/path/to/male.onnx
+```
+
+Select **Vocal sequencer → Vocal engine → piper-world** or set `score.vocal_engine`
+to `"piper-world"`. The local prompt keyword is `piper`. Existing projects
+default to `classic`. The stock container and packaged desktop build omit these
+optional dependencies and models. Check Piper's GPL terms and individual model
+and dataset licenses before distributing anything.
+
+Piper runs speech inference on CPU. For pitched events WORLD stretches the
+longest voiced region and resynthesizes it with a register-specific timbre and
+vibrato. Use one syllable per note where possible. Eight registers share two
+source voices. This experiment cannot model a singer's breathing or phrasing
+across notes. Prefer WAV for auditioning because native players compress vocals.

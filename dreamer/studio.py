@@ -167,6 +167,11 @@ class Studio(QMainWindow):
         self.tabs.addTab(self.instrument_editor, "Instruments")
         voice = QWidget()
         vocals = QVBoxLayout(voice)
+        engine = row(vocals)
+        engine.addWidget(QLabel("Vocal engine"))
+        self.vocal_engine = choice(engine, ("classic", "piper-world"))
+        self.vocal_engine.textActivated.connect(self.change_engine)
+        engine.addStretch()
         self.events = QTableWidget(0, 8)
         self.events.setHorizontalHeaderLabels(["Mode (say/sing)", "English text", "Beat", "Length", "MIDI", "Level %", "Voice", "Nuance"])
         self.events.setColumnWidth(0, 120)
@@ -233,6 +238,7 @@ class Studio(QMainWindow):
             entry.setText(str(music["levels"][key]) if key in score.LEVELS else
                           ", ".join(map(str, music[key])))
         self.instrument_editor.refresh()
+        self.vocal_engine.setCurrentText(music.get("vocal_engine", "classic"))
         self.style_preset.setCurrentText(music.get("style", "original"))
         self.events.setRowCount(len(music["events"]))
         for i, event in enumerate(music["events"]):
@@ -316,6 +322,11 @@ class Studio(QMainWindow):
         except ValueError:
             self.refresh()
             self.statusBar().showMessage("Invalid vocal value")
+
+    def change_engine(self, name):
+        d = copy.deepcopy(self.project)
+        d["score"]["vocal_engine"] = name
+        self.commit(d)
 
     def apply_style(self):
         d = copy.deepcopy(self.project)
