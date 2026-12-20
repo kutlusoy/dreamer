@@ -12,6 +12,7 @@ Download media directly from each folder or play it locally after cloning. The J
 
 | Sample | Listen or watch | Project and source |
 | --- | --- | --- |
+| Crossfire · 24 s | [Film](crossfire/Crossfire.mp4) · [Music and effects](crossfire/Crossfire.mp3) | [Score](crossfire/Crossfire.json) · [Hangar duel renderer](crossfire/) |
 | Switchback · 120 s | [Neon Focus](switchback/Neon-focus.mp4) · [Neon](switchback/Neon.mp4) · [Velocity](switchback/Velocity.mp4) · [Sprint](switchback/Sprint.mp4) · [Original](switchback/Switchback.mp4) · [MP3](switchback/Switchback.mp3) | [Score](switchback/Switchback.json) · [Animation and build notes](switchback/) |
 | Meridian · 32 s | [Download MP4 · 7 MB](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian-mobile.mp4) · [Original](meridian/Meridian.mp4) · [Overture MP3](meridian/Overture.mp3) · [WAV](meridian/Overture.wav) | [Score](meridian/Meridian.json) · [3D renderer and build notes](meridian/) |
 | First Light · 43 s | [MP3](first-light/First-Light.mp3) · [WAV](first-light/First-Light.wav) | [Score](first-light/First-Light.json) · [Composer](first-light/compose.py) |
