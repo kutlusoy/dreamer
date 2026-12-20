@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import score
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
            "orbit": "orbit|planet|eclipse|finsternis"}
@@ -20,7 +21,7 @@ COLORS = {"neon": [[16, 185, 255], [255, 36, 149]],
 
 
 def plan(prompt):
-    p = prompt.lower()
+    p = re.sub(r'"[^"]*"', '', prompt.lower())
     hits = [(m.start(), name) for name, pattern in EFFECTS.items()
             for m in re.finditer(pattern, p)]
     tempo = re.search(r'(\d+)\s*bpm', p)
@@ -30,12 +31,14 @@ def plan(prompt):
            for m in re.finditer(r"\b(?:" + "|".join(OPERATORS) + r")\b", p)]
     if ops:
         scenes = [dict(source=name, ops=[op.copy() for op in ops]) for name in scenes]
-    return dict(seconds=int(duration[1]) if duration else 12,
+    project = dict(seconds=int(duration[1]) if duration else 12,
                 bpm=int(tempo[1]) if tempo else 120,
-                seed=int(hashlib.sha256(p.encode()).hexdigest()[:7], 16),
+                seed=int(hashlib.sha256(prompt.lower().encode()).hexdigest()[:7], 16),
                 palette="fire" if re.search("feuer|fire|gold|orange", p) else
-                "ice" if re.search("eis|ice|türkis|cyan", p) else "neon",
+                "ice" if re.search(r"eis|\bice\b|türkis|cyan", p) else "neon",
                 scenes=scenes)
+    project["score"] = score.keywords(prompt, project)
+    return project
 
 
 OPERATORS = {"mirror": 100, "echo": 45, "invert": 100, "scanlines": 40}
@@ -49,8 +52,10 @@ def stack(scene):
 
 def validate(d):
     limits = dict(seconds=(1, 600), bpm=(40, 220), seed=(0, 2**32-1))
-    if not isinstance(d, dict) or set(d) != set(limits) | {"palette", "scenes"}:
+    if not isinstance(d, dict) or set(d) - {"score"} != set(limits) | {"palette", "scenes"}:
         raise ValueError("Expected seconds, bpm, seed, palette, scenes")
+    if "score" in d:
+        score.validate(d["score"])
     for k, (lo, hi) in limits.items():
         if type(d[k]) != int or not lo <= d[k] <= hi:
             raise ValueError(f"{k} must be an integer in {lo}..{hi}")
@@ -92,6 +97,9 @@ def apply_ops(image, ops):
 
 
 def soundtrack(d, path):
+    music = d.get("score", score.default())
+    levels = {k: v/100 for k, v in music["levels"].items()}
+    voice = score.vocals(d, music) if music["events"] and levels["voice"] else None
     rng = np.random.default_rng(d["seed"])
     root = 55 * 2**((d["seed"] % 5) / 12)
     with wave.open(str(path), "wb") as out:
@@ -102,16 +110,18 @@ def soundtrack(d, path):
             u = b % 1 * 60 / d["bpm"]
             kick = np.sin(2*np.pi*(47*u + 3*(1-np.exp(-42*u)))) * np.exp(-10*u)
             hat = rng.normal(size=t.size)*np.exp(-45*((b+.5)%1))
-            chord = np.take([0, -4, -2, -5], (b//4).astype(int)%4)
+            chord = np.take(music["chords"], (b//4).astype(int)%len(music["chords"]))
             freq = root * 2**(chord/12)
             bass = np.sin(2*np.pi*freq*u)*np.sin(np.pi*(b%1))**2
-            note = np.take([0,7,12,15,19,12,7,10], (b*2).astype(int)%8)
+            note = np.take(music["melody"], (b*2).astype(int)%len(music["melody"]))
             v = b%0.5 * 60/d["bpm"]
             phase = 2*np.pi*freq*4*2**(note/12)*v
             env = np.sin(np.pi*(b*2%1))*np.exp(-8*v)
             fade = np.minimum(1, (d["seconds"]-t)*2)
-            mix = .65*kick + .32*bass + .085*hat
-            stereo = np.stack([mix+.44*env*np.sin(phase*k) for k in (.998,1.002)], axis=1)
+            mix = levels["drums"]*(.65*kick + .085*hat) + levels["bass"]*.32*bass
+            if voice is not None:
+                mix += levels["voice"] * voice[sec*48000:(sec+1)*48000]
+            stereo = np.stack([mix+levels["lead"]*.44*env*np.sin(phase*k) for k in (.998,1.002)], axis=1)
             out.writeframes((29000*fade[:,None]*np.tanh(stereo)).astype("<i2").tobytes())
 
 

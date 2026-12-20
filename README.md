@@ -23,12 +23,32 @@ Open `demo.mp4` to watch three four-second scenes at 1280×720 and 30 fps. Choos
 
 After installing the dependencies above, run `python studio.py` and open [Dreamer Studio](http://127.0.0.1:8765) on the same computer. Keep the terminal running until you finish. Press Ctrl+C to stop the server.
 
-1. Choose **Open JSON** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Build from keywords**. This replaces the current timeline. Undo restores the previous project.
+1. Choose **Open JSON** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Compose**. This replaces the current timeline. Undo restores the previous project.
 2. Select a scene in the timeline. Change its source, add operators and adjust their strength from 0 to 100. The arrows change processing order. Duplicate a scene to try a variation.
 3. Scrub or play from the current position. Audio drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
 4. **Save JSON** downloads the editable project. Save before closing the tab. **Export MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved JSON.
 
 Studio uses a linear stack per scene. Mirror reflects the left half, echo blends a horizontally shifted copy, invert reverses colors, and scanlines darken alternate rows. The keyword parser applies named operators to all scenes in prompt order. For different effects per scene, edit the stacks or ask an agent to write them.
+
+## Compose a music video from one prompt
+
+For free-form descriptions, start Ollama on this computer with a locally installed text model. In Studio select **Ollama**, enter the model name exactly as listed by `ollama list`, and click **Compose**. Try this prompt.
+
+> Create a 24-second ice-blue music video at 100 BPM. Start with a spoken welcome over an orbit scene. Write an original four-word sung refrain and harmonize the final word. Switch to an aurora for the refrain. Use a gentle bass and quiet lead.
+
+Studio sends the prompt and project instructions to `127.0.0.1:11434`. Use a local model for offline operation. This generates a new project each time. Model quality varies. Dreamer validates the JSON before replacing the current project. If validation fails, simplify the prompt or try another model.
+
+Without a model, select **Keywords** and enter this exact example using straight double quotes.
+
+```text
+8 seconds ice orbit aurora 120 BPM say "Welcome to Dreamer" sing "We are the dreamers"
+```
+
+Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.json](song.json). The **Soundtrack** panel lets you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
+
+**Voice requirements**. Use an FFmpeg build with the `flite` filter and the `slt` voice. Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
+
+Save JSON to keep everything editable. Download WAV exports the stereo mix. Export MP4 combines the same mix with the visuals. You can reopen JSON without the original AI model.
 
 ## Direct a demo with an AI agent
 

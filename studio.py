@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import dreamer
+import score
 
 export_lock = threading.Lock()
 
@@ -38,12 +39,18 @@ class Studio(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 100000:
+            if not 0 < size <= 500000:
                 raise ValueError("Invalid request size")
             req = json.loads(self.rfile.read(size))
             if self.path == "/plan":
-                d = dreamer.plan(req["prompt"]) if "prompt" in req else req["project"]
+                if req.get("model"):
+                    d = score.generate(req["prompt"], req["model"])
+                elif "prompt" in req:
+                    d = dreamer.plan(req["prompt"])
+                else:
+                    d = req["project"]
                 dreamer.validate(d)
+                d.setdefault("score", score.default())
                 return self.send(json.dumps(dict(project=d, ops=dreamer.OPERATORS)).encode(),
                                  "application/json")
             d = req["project"]

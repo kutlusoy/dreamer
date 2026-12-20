@@ -27,13 +27,20 @@ label{display:flex;align-items:center;gap:6px;color:#b9bfce}
 .source{background:#193840;border-color:#519da9}.source select{flex:1}
 footer{margin-top:12px}#status{margin-left:auto;color:#d4cbff;overflow-wrap:anywhere}
 @media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:10px}article,aside{padding:10px}}
+#music section{margin:12px 0}
+#music input{width:82px}
+#music label{text-transform:capitalize}
+#music small{display:block;margin:10px 0 18px}
+#model{width:145px}
 </style>
 <main>
 <header><strong><b>◩</b> Dreamer <small>STUDIO</small></strong>
 <button id="undo">Undo</button><button id="open">Open JSON</button><input hidden type="file" id="file" accept=".json">
 <button id="save">Save JSON</button><button class="primary" id="export">Export MP4 ↓</button></header>
 <form><input id="prompt" aria-label="Keyword prompt" value="12 seconds neon tunnel aurora orbit echo 120 BPM">
-<button>Build from keywords</button></form>
+<select id="engine" aria-label="Composer"><option value="">Keywords</option><option>Ollama</option></select>
+<input id="model" hidden placeholder="Model name" aria-label="Local model">
+<button id="build">Compose</button></form>
 <div class="grid">
 <article>
 <section style="margin-bottom:12px"><small>MONITOR / 480 × 270</small><span id="status" role="status"></span></section>
@@ -54,6 +61,10 @@ footer{margin-top:12px}#status{margin-left:auto;color:#d4cbff;overflow-wrap:anyw
 </div>
 <footer><h2>Timeline / equal duration</h2><div id="track"></div>
 <section><button id="new">+ Scene</button><button id="copy">Duplicate</button><button id="left">← Move</button><button id="right">Move →</button><button id="remove">Delete</button></section></footer>
+<footer><h2>Soundtrack / Mixer &amp; vocal sequencer</h2>
+<div id="music"></div><button id="vocal">+ Voice at playhead</button>
+<button id="wav">Download WAV</button>
+<small>English voice requires FFmpeg with Flite. Beat 0 starts the track.</small></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d')
@@ -81,6 +92,7 @@ function download(blob,name){
 async function load(data){
   try{
     const result=await (await request('plan',data)).json()
+    if(data.project) $("prompt").value=""
     remember(); d=result.project; defaults=result.ops
     d.scenes=d.scenes.map(s=>typeof s==='string'?{source:s,ops:[]}:s)
     $('op').replaceChildren(...Object.keys(defaults).map(k=>new Option(k,k)))
@@ -136,7 +148,76 @@ $('play').onclick=async()=>{
 function change(fn){
   stop();remember();fn();draw();preview()
 }
+function drawScore(){
+  const s=d.score
+  const panel=$('music')
+  panel.replaceChildren()
+  function field(row,name,value,apply,limits){
+    const label=document.createElement('label')
+    label.textContent=name
+    const input=document.createElement('input')
+    if(limits){
+      input.type='number'
+      ;[input.min,input.max,input.step]=limits
+    }else input.required=true
+    input.value=value
+    input.onchange=()=>{
+      if(input.value.trim()===''||!input.checkValidity()){
+        message('Check '+name);input.value=value;return
+      }
+      change(()=>apply(limits?Number(input.value):input.value))
+    }
+    label.append(input);row.append(label)
+    return input
+  }
+  function row(){
+    const el=document.createElement('section')
+    panel.append(el);return el
+  }
+  const mixer=row()
+  for(const key of Object.keys(s.levels)){
+    field(mixer,key+' %',s.levels[key],v=>s.levels[key]=v,[0,100,1])
+  }
+  const notes=row()
+  for(const key of ['chords','melody']){
+    field(notes,key,s[key].join(', '),v=>{
+      const list=v.split(',').map(x=>x.trim())
+      if(list.length>64||list.some(n=>!/^[-+]?\d+$/.test(n)||Math.abs(+n)>24)){
+        message('Use 1–64 comma-separated offsets from -24 to 24')
+      }else s[key]=list.map(Number)
+    }).style.width='220px'
+  }
+  const total=d.seconds*d.bpm/60
+  const info=document.createElement('small')
+  info.textContent='Offsets in semitones · Chords every 4 beats · Melody every half beat · '+total.toFixed(2)+' beats total'
+  panel.append(info)
+  s.events.forEach((e,i)=>{
+    const line=row()
+    const mode=document.createElement('select')
+    mode.add(new Option('Sing','sing'));mode.add(new Option('Say','say'))
+    mode.value=e.mode;mode.onchange=()=>change(()=>e.mode=mode.value)
+    line.append(mode)
+    const text=field(line,'Text',e.text,v=>e.text=v)
+    text.maxLength=120;text.pattern='[ -~]+';text.style.width='185px'
+    field(line,'Beat',e.beat,v=>e.beat=v,[0,2200,'any'])
+    field(line,'Length',e.beats,v=>e.beats=v,[.125,16,'any'])
+    const note=field(line,'MIDI',e.note,v=>e.note=v,[36,84,1])
+    note.disabled=e.mode==='say'
+    const jump=document.createElement('button')
+    jump.textContent='Seek';jump.disabled=e.beat>=total
+    jump.onclick=()=>{stop();seek(e.beat*60/d.bpm)}
+    const remove=document.createElement('button')
+    remove.textContent='Remove';remove.onclick=()=>change(()=>s.events.splice(i,1))
+    line.append(jump,remove)
+    if(e.beat+e.beats>total)line.append('Outside timeline')
+  })
+  $('vocal').disabled=s.events.length>=256
+}
+$('vocal').onclick=()=>change(()=>{
+  d.score.events.push({mode:'sing',text:'Dream',beat:Math.floor(t*d.bpm/60),beats:1,note:60})
+})
 function draw(){
+  drawScore()
   const scenes=d.scenes, scene=scenes[index], ops=scene.ops
   fields.forEach(k=>$(k).value=d[k])
   $('seek').max=d.seconds-.001
@@ -217,6 +298,18 @@ $('export').onclick=async()=>{
   }catch(e){report(e)}
   finally{$('export').disabled=false}
 }
-document.querySelector('form').onsubmit=e=>{e.preventDefault();load({prompt:$('prompt').value})}
+$('engine').onchange=()=>{ $('model').hidden=!$('engine').value }
+document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault()
+  const model=$('engine').value?$('model').value.trim():''
+  if($('engine').value&&!model){message('Enter your local Ollama model name');return}
+  stop();$('build').disabled=true;message('Composing…')
+  try{await load({prompt:$('prompt').value,model})}
+  finally{$('build').disabled=false}
+}
+$('wav').onclick=async()=>{
+  try{download(await (await request('audio',{project:d})).blob(),'soundtrack.wav')}
+  catch(e){report(e)}
+}
 load({prompt:$('prompt').value})
 </script></html>
