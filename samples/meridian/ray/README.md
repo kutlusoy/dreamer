@@ -13,3 +13,15 @@ Run `bash render.sh` on Linux with GCC, OpenMP, Python, NumPy, SciPy, Pillow and
 The camera uses a 688 pixel focal length at 960 × 540 and looks toward a fixed point on the moving vessel. All geometry is in the ship's reference frame. The planet and gas drift along negative X as the ship travels forward. The distant sky is sampled by direction. The ship overtakes the camera as the camera retreats one unit along X. Change eye and forward in frame() to adjust the shot.
 
 Two primary samples per pixel intersect ellipsoids. Direct sunlight uses hard shadow rays and a single reflection bounce. A Gaussian gas volume uses integrated optical depth along the view ray, and bright pixels feed a separable bloom filter. The atmosphere is an artistic rim approximation. The ship still uses simplified shapes. This standalone experiment covers one flyby and does not replace the original film or add these controls to Studio.
+
+## Ascend • alternate vessel and fanfare
+
+[Watch Ascend](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/ray/Ascend.mp4) · [MP3](Ascend.mp3) · [Stereo WAV](Ascend.wav) · [Editable score](Ascend.json)
+
+Run these commands in this directory after installing Dreamer's SoundFont dependencies.
+
+    PYTHONPATH=../../.. python fanfare.py
+    ffmpeg -y -i Ascend.wav -b:a 256k Ascend.mp3
+    bash ascend.sh
+
+The composer replaces the JSON and WAV. The score contains the orchestration. The stereo room simulation runs in fanfare.py after synthesis. It adds delayed lateral reflections and a diffuse tail with shorter high-frequency decay. The film uses the separate ASCEND build of trace.cpp with two hollow swept drives in ascend.h. To score the film yourself, replace Ascend.wav with your own 12-second mix and run only ascend.sh.

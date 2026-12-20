@@ -38,6 +38,9 @@ vector<Body> bodies;
 void part(V p,float a,float b,float c,int m,float lean=0){
  bodies.push_back({p,{1/a,1/b,1/c},m,cosf(lean),sinf(lean)});
 }
+#ifdef ASCEND
+#include "ascend.h"
+#else
 void ship(){
  part({-.35,.05,0},1.82,.31,.43,0);
  part({-.39,.24,0},1.32,.19,.33,2);
@@ -62,6 +65,7 @@ void ship(){
  for(int j=0;j<7;j++)part(p+V{-.91f+j*.14f,-.235,0},.035,.035,.075,2);
  }
 }
+#endif
 V sun=V{.73,-.51,-.44}.unit(),planet;
 float fog=.016,bloom=.38;
 int hit(V o,V d,float &dist,bool shadow=false){
@@ -95,12 +99,20 @@ V trace(V o,V d,float &dist,int bounce=0){
  int id=-1;
  // Reject rays outside the ship's bounding box.
  V inv={1/d.x,1/d.y,1/d.z},center={-o.x*inv.x,(-.2f-o.y)*inv.y,-o.z*inv.z};
- V half={3.3f*fabsf(inv.x),.82f*fabsf(inv.y),1.81f*fabsf(inv.z)};
+ V half={3.3f*fabsf(inv.x),1.25f*fabsf(inv.y),1.81f*fabsf(inv.z)};
  V lo=center-half,hi=center+half;
  if(max({lo.x,lo.y,lo.z,0.f})<min({hi.x,hi.y,hi.z}))id=hit(o,d,dist);
+ V p,q,n;int m;
+#ifdef ASCEND
+ if(lo.x<hi.x && max({lo.x,lo.y,lo.z,0.f})<min({hi.x,hi.y,hi.z}) && vanes(o,d,dist,n,m)){
+  p=o+d*dist;q=p;
+ }else
+#endif
+ {
  if(id<0)return world(o,d);
- auto &s=bodies[id];V p=o+d*dist,q=s.local(p-s.p),n=s.normal(q);
- int m=s.mat;
+ auto &s=bodies[id];p=o+d*dist;q=s.local(p-s.p);n=s.normal(q);
+ m=s.mat;
+ }
  if(m==4)return {.08,1.85,4};
  if(m==5)return {5,.46,.05};
  if(m==6)return {2,5,9};
@@ -119,6 +131,11 @@ V trace(V o,V d,float &dist,int bounce=0){
  V origin=p+n*.001f;
  float far=1000,L=sat(n.dot(sun));
  if(L>0&&hit(origin,sun,far,true)>=0)L=0;
+#ifdef ASCEND
+ V tmpNormal;int tmpMat;
+ if(L>0&&vanes(origin,sun,far,tmpNormal,tmpMat))L=0;
+ if(m==7)albedo*=1.24;
+#endif
  V c=(V{.044,.076,.135}+V{1.22,1.03,.82}*L+V{.06,.16,.29}*sat(n.y))*albedo;
  V r=d-n*(2*n.dot(d));
  if(L>0)c=c+V{1,.89,.73}*(1.9*powf(sat(r.dot(sun)),76));
@@ -148,6 +165,9 @@ void frame(int f){
  // Ship-relative coordinates. The ship advances 12 units while the camera retreats one.
  planet={5-12*u,29,-36};
  V eye={5-13*u,-2.8f+1.6f*u,6.8f-2.7f*sinf(3.14159f*u)};
+#ifdef ASCEND
+ eye={5.5f-12*u,-2.62f+.87f*u,6.85f-1.21f*sinf(3.14159f*u)};
+#endif
  V forward=(V{-.24,-.15,0}-eye).unit();
  V right=cross(forward,{0,1,0}).unit(),down=cross(right,forward);
  #pragma omp parallel for schedule(dynamic,8)

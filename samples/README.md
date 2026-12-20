@@ -4,6 +4,8 @@
 
 [New Meridian camera test with CPU ray tracing](meridian/ray/)
 
+[Ascend • twin drive rings and a concert hall fanfare](meridian/ray/#ascend--alternate-vessel-and-fanfare)
+
 Download media directly from each folder or play it locally after cloning. The JSON files are editable Dreamer projects. Open them in Studio to explore individual parts.
 
 | Sample | Listen or watch | Project and source |
