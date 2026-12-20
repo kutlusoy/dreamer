@@ -1,0 +1,38 @@
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+@unittest.skipUnless(importlib.util.find_spec("PySide6"), "Install desktop-requirements.txt")
+class DesktopTests(unittest.TestCase):
+    def test_edit_save_reopen(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        import studio
+        app = studio.QApplication.instance() or studio.QApplication([])
+        with tempfile.TemporaryDirectory() as tmp, patch("socket.socket", side_effect=AssertionError):
+            s = studio.Studio()
+            s.show()
+            app.processEvents()
+            self.assertEqual(s.seek.value(), 2000)
+            s.prompt.setText('2 seconds tunnel orbit sing "Dream"')
+            s.compose()
+            s.add_op()
+            s.amount.setValue(32)
+            self.assertEqual(s.ops[0]["amount"], 32)
+            s.scene_action("Duplicate")
+            s.undo()
+            self.assertEqual(len(s.project["scenes"]), 2)
+            s.events.item(0, 4).setText("63")
+            self.assertEqual(s.project["score"]["events"][0]["note"], 63)
+            name = str(Path(tmp)/"edit.json")
+            with patch.object(studio.QFileDialog, "getSaveFileName", return_value=(name, "")):
+                s.save()
+            s.scene_action("Delete")
+            with patch.object(studio.QFileDialog, "getOpenFileName", return_value=(name, "")):
+                s.open_file()
+            self.assertEqual(s.project, json.loads(Path(name).read_text()))
+            self.assertTrue(s.close())

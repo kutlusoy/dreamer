@@ -1,32 +1,30 @@
 # Dreamer
 
-Dreamer turns a short prompt or JSON scene plan into an MP4 with procedural visuals and a synthesized stereo soundtrack. The animation and music share a beat clock. Rendering runs locally on your CPU and requires no API key.
+Dreamer is a desktop editor for procedural audiovisual demos. Compose scenes and music, save editable JSON projects, and export native demos, MP4 video or WAV audio. The animation and music share a beat clock. Rendering runs locally on your CPU and requires no API key.
 
 ![Three scenes from Dreamer showing a neon tunnel, aurora waves and a ringed planet](preview.jpg)
 
-## Render your first demo
+## Start Dreamer Studio
 
-Install Python 3.10–3.13 and FFmpeg with libx264 and AAC support. Make sure both `ffmpeg` and `ffprobe` are on your PATH. You can install FFmpeg through Chocolatey on Windows, Homebrew on macOS or apt on Ubuntu.
+![Dreamer Studio desktop editor](studio.png)
 
-Run these commands from the project directory. Depending on your installation, use `python3` on macOS or Linux, or `py` on Windows.
+Get the package for your operating system from a successful [Desktop workflow](../../actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows, Dreamer.app on macOS, or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. The keyword composer, editing and rendering work offline.
+
+To run from source, use Python 3.10–3.13 and run these commands inside the project directory.
 
 ```sh
-python -m pip install -r requirements.txt
-python dreamer.py --prompt "12 seconds neon tunnel aurora orbit 120 BPM" --output demo.mp4
+python -m pip install -r desktop-requirements.txt
+python studio.py
 ```
 
-Open `demo.mp4` to watch three four-second scenes at 1280×720 and 30 fps. Choose a new filename for each render. Dreamer preserves existing files.
+Install FFmpeg with ffplay for audio preview and libx264 and AAC for MP4. Put ffmpeg, ffplay and ffprobe on PATH. Native export needs a compiler as described below. Packaged editors include Python, Qt and NumPy. Install the external media tools and compiler separately. For packaged Windows export, put zig.exe on PATH.
 
-## Edit visually in Dreamer Studio
-
-![Dreamer Studio with operator stack and timeline](studio.png)
-
-After installing the dependencies above, run `python studio.py` and open [Dreamer Studio](http://127.0.0.1:8765) on the same computer. Keep the terminal running until you finish. Press Ctrl+C to stop the server.
+## Edit a project
 
 1. Choose **Open JSON** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Compose**. This replaces the current timeline. Undo restores the previous project.
 2. Select a scene in the timeline. Change its source, add operators and adjust their strength from 0 to 100. The arrows change processing order. Duplicate a scene to try a variation.
-3. Scrub or play from the current position. Audio drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
-4. **Save JSON** downloads the editable project. Save before closing the tab. **Export MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved JSON.
+3. Scrub or play from the current position. A playback timer drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
+4. **Save JSON** writes the editable project to disk. **MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved JSON.
 
 Studio uses a linear stack per scene. Mirror reflects the left half, echo blends a horizontally shifted copy, invert reverses colors, and scanlines darken alternate rows. The keyword parser applies named operators to all scenes in prompt order. For different effects per scene, edit the stacks or ask an agent to write them.
 
@@ -48,7 +46,7 @@ Keywords place spoken phrases and sung words sequentially on a preset melody. Fo
 
 **Voice requirements**. Use an FFmpeg build with the `flite` filter and the `slt` voice. Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
 
-Save JSON to keep everything editable. Download WAV exports the stereo mix. Export MP4 combines the same mix with the visuals. You can reopen JSON without the original AI model.
+Save JSON to keep everything editable. WAV exports the stereo mix. MP4 combines the same mix with the visuals. You can reopen JSON without the original AI model.
 
 ## Direct a demo with an AI agent
 
@@ -59,6 +57,12 @@ Open this repository in a coding agent with terminal access and try this request
 The agent interprets the brief and writes a scene plan using [the agent instructions](AGENTS.md). Your agent may need an internet connection.
 
 ## Use the built-in prompt parser
+
+For CLI-only use, install `python -m pip install -r requirements.txt`.
+
+```sh
+python dreamer.py --prompt "12 seconds neon tunnel aurora orbit 120 BPM" --output demo.mp4
+```
 
 The offline parser matches English and German keywords. List scenes in playback order. Each gets an equal share of the total duration.
 
@@ -92,7 +96,7 @@ render(demo, "night.mp4", width=1280, height=720, fps=30)
 
 NumPy processes each frame in strips. Worker threads render frames in parallel while FFmpeg encodes the video. Dreamer picks a worker count based on CPU availability and frame size. Try `--workers 2` to limit memory use on machines with many cores. Higher resolutions and frame rates take longer to render.
 
-Studio and the CLI use the same Python renderer. The editor runs on the loopback interface and requires no cloud service.
+Studio and the CLI use the same Python renderer. Only the optional Ollama composer calls a local service.
 
 Run `python -m unittest` to test prompt parsing, validation and MP4 export.
 
@@ -111,7 +115,7 @@ python -m pip install ziglang==0.13.0
 python native.py song.json dreamer.exe --target windows
 ```
 
-On Linux or macOS build for the current machine with `python native.py example.json demo` and launch with `./demo`. After a browser download on Unix, restore execute permissions with `chmod +x demo`. Press Escape to quit. The demo exits after one playthrough. Builds are unsigned. Keep the original JSON for edits.
+On Linux or macOS build for the current machine with `python native.py example.json demo` and launch with `./demo`. Press Escape to quit. The demo exits after one playthrough. Builds are unsigned. Keep the original JSON for edits.
 
 The player generates 384×216 frames and stereo instruments at runtime. It scales the image to the window and uses short audio buffers. Speech and singing require Flite at build time only. The player embeds 8 kHz mono vocal samples with 4-bit quantization and a scale per 32 samples, skipping silent seconds. Muting voice removes this data. Expect differences from MP4 in sharpness, percussion, vocal fidelity and frame rate. No Python, FFmpeg or AI model is needed for playback.
 
