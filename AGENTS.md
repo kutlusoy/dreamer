@@ -12,6 +12,8 @@ When the user requests container production or wants a complete demo from this r
 
 Use the local Python commands below when the user requests local execution. Do not copy secrets into project JSON or the Docker build context.
 
+For experimental raster pages, read modernization/README.md. Write blocks in place of scenes using grid.json as a template. Pass the page via --spec to the container. Return both grid.json for layout edits and project.json for Studio.
+
 ## Project format
 
 Translate the user's creative brief into a UTF-8 JSON file using example.json as a template. Write only data in this file. Use exactly these fields:

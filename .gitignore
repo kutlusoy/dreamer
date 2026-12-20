@@ -8,3 +8,6 @@ output/*
 !output/.gitkeep
 projects/*
 !projects/.gitkeep
+
+/wz3-connect
+/wz3-connect.exe

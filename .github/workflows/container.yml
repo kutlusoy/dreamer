@@ -17,3 +17,6 @@ jobs:
           done
           docker compose run --rm -T render --spec - --name roundtrip --formats json < output/smoke/project.json
           cmp output/smoke/project.json output/roundtrip/project.json
+          docker compose run --rm -T render --spec grid.json --name grid --formats mp4 --width 320 --height 180 --fps 12
+          test -s output/grid/grid.json
+          test -s output/grid/demo.mp4

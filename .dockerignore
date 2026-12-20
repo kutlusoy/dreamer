@@ -6,3 +6,10 @@
 !produce.py
 !example.json
 !song.json
+!wz3grid.py
+!grid.json
+!modernization/
+modernization/*
+!modernization/wz3/
+!modernization/wz3/connect.cpp
+!modernization/wz3/LICENSE.txt

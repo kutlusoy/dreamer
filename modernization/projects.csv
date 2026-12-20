@@ -1,0 +1,26 @@
+project,references,custom_tools,explicit_libraries
+altona_wz4/altona/tools/makeproject/bootstrap/bootstrapVC10.vcxproj,,,comdlg32.lib d3d9.lib d3dx9.lib dinput8.lib dsound.lib dxguid.lib gdi32.lib ole32.lib user32.lib winmm.lib xinput.lib
+v2/conv2m/conv2m.vcxproj,,,
+v2/in_v2m/in_v2m.vcxproj,,CustomBuild,
+v2/libv2/libv2.vcxproj,,CustomBuild,
+v2/standalone/v2standalone.vcxproj,,CustomBuild,comctl32.lib odbc32.lib odbccp32.lib winmm.lib
+v2/tinyplayer/tinyplayer.vcxproj,libv2.vcxproj,CustomBuild,dsound.lib kernel32.lib user32.lib
+v2/tinyplayer_cpp/tinyplayer_cpp.vcxproj,,CustomBuild,
+v2/vsti/v2buzz.vcxproj,,,
+v2/vsti/v2vsti.vcxproj,,,
+v2/vsti/vsti.vcxproj,,CustomBuild,
+werkkzeug3/base/base.vcxproj,pngloader.vcxproj,CustomBuild,
+werkkzeug3/base_console/base_console.vcxproj,,,
+werkkzeug3/example_cube/example_cube.vcxproj,base.vcxproj materials.vcxproj,,
+werkkzeug3/fried/fried.vcxproj,,,
+werkkzeug3/materials/materials.vcxproj,base.vcxproj shadercompile.vcxproj,CustomBuild,
+werkkzeug3/player_demo/player_demo.vcxproj,base.vcxproj fried.vcxproj materials.vcxproj pngloader.vcxproj,CustomBuild NASM,dsound.lib gdi32.lib glu32.lib kernel32.lib ole32.lib olepro32.lib user32.lib uuid.lib winmm.lib
+werkkzeug3/player_intro/player_intro.vcxproj,,CustomBuild,comdlg32.lib dinput8.lib gdi32.lib glu32.lib kernel32.lib ole32.lib oleaut32.lib opengl32.lib user32.lib uuid.lib winmm.lib
+werkkzeug3/player_kkrieger/player_kkrieger.vcxproj,,CustomBuild,dinput.lib dxguid.lib winmm.lib
+werkkzeug3/player_mobile/player_mobile.vcxproj,,,
+werkkzeug3/pngloader/pngloader.vcxproj,,,
+werkkzeug3/shadercompile/shadercompile.vcxproj,base_console.vcxproj,,
+werkkzeug3/texlibtest/texlibtest.vcxproj,w3texlib.vcxproj,,
+werkkzeug3/w3texlib/w3texlib.vcxproj,,,
+werkkzeug3/werkkzeug3/werkkzeug3.vcxproj,base.vcxproj fried.vcxproj materials.vcxproj player_demo.vcxproj player_intro.vcxproj player_kkrieger.vcxproj pngloader.vcxproj,CustomBuild,
+werkkzeug3/wz_mobile/wz_mobile.vcxproj,base.vcxproj materials.vcxproj,,

@@ -1,5 +1,7 @@
 # Dreamer
 
+**Experimental Werkkzeug3 branch.** [Build an operator page](modernization/README.md) with the C++20 connector or the container. See the [example grid](grid.json), [dependency inventory](modernization/projects.csv) and [Farbrausch license](modernization/wz3/LICENSE.txt).
+
 Dreamer is a desktop editor for procedural audiovisual demos. Compose scenes and music, save editable JSON projects, and export native demos, MP4 video or WAV audio. The animation and music share a beat clock. Rendering runs locally on your CPU and requires no API key.
 
 ![Three scenes from Dreamer showing a neon tunnel, aurora waves and a ringed planet](preview.jpg)

@@ -1,0 +1,11 @@
+{
+  "seconds": 8, "bpm": 120, "seed": 40, "palette": "ice",
+  "blocks": [
+    {"type":"orbit", "x":4, "y":0, "width":4},
+    {"type":"tunnel", "x":0, "y":0, "width":4},
+    {"type":"mirror", "x":0, "y":1, "width":2},
+    {"type":"echo", "amount":35, "x":2, "y":1, "width":2},
+    {"type":"invert", "bypass":true, "x":4, "y":1, "width":4},
+    {"type":"timeline", "x":0, "y":2, "width":8}
+  ]
+}
