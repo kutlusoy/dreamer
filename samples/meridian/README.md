@@ -1,4 +1,6 @@
 # Meridian
+[CPU ray tracing study with camera and lighting controls](ray/)
+
 
 [Download the 32-second film (7 MB)](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian-mobile.mp4) or [download the 720p original](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/meridian/Meridian.mp4). If GitHub cannot preview the video, open the downloaded MP4 in your video player.
 

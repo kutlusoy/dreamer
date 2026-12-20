@@ -2,6 +2,8 @@
 
 ![Four shots from Meridian](meridian/preview.jpg)
 
+[New Meridian camera test with CPU ray tracing](meridian/ray/)
+
 Download media directly from each folder or play it locally after cloning. The JSON files are editable Dreamer projects. Open them in Studio to explore individual parts.
 
 | Sample | Listen or watch | Project and source |
