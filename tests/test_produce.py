@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 import dreamer
-from produce import produce
+from dreamer.produce import produce
 
 
 class ProductionTests(unittest.TestCase):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import dreamer
 
-BINARY = Path(__file__).resolve().with_name("wz3-connect")
+BINARY = Path(__file__).resolve().parents[1] / "wz3-connect"
 
 
 def connect(blocks, binary=BINARY):

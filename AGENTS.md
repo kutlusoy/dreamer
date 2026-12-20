@@ -12,11 +12,11 @@ When the user requests container production or wants a complete demo from this r
 
 Use the local Python commands below when the user requests local execution. Do not copy secrets into project JSON or the Docker build context.
 
-For experimental raster pages, read modernization/README.md. Write blocks in place of scenes using grid.json as a template. Pass the page via --spec to the container. Return both grid.json for layout edits and project.json for Studio.
+For experimental raster pages, read modernization/README.md. Write blocks in place of scenes using examples/grid.json as a template. Pass the page via --spec to the container. Return both grid.json for layout edits and project.json for Studio.
 
 ## Project format
 
-Translate the user's creative brief into a UTF-8 JSON file using example.json as a template. Write only data in this file. Use exactly these fields:
+Translate the user's creative brief into a UTF-8 JSON file using examples/example.json as a template. Write only data in this file. Use exactly these fields:
 
 - seconds: integer 1..600
 - bpm: integer 40..220, shared by synth and visual pulses
@@ -62,8 +62,8 @@ Use at most 256 events. Beat is zero-based (0–2200), beats is duration (0.125�
 
 ### Casting and harmony
 
-For both say and sing, set optional voice to "male" (RMS) or "female" (SLT, default) and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use ensemble.json as a worked example. Preserve each part for later edits.
+For both say and sing, set optional voice to "male" (RMS) or "female" (SLT, default) and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use examples/ensemble.json as a worked example. Preserve each part for later edits.
 
 ## Native delivery
 
-For a requested executable keep the editable JSON and run python native.py scene.json demo.exe --target windows for Windows x64 or python native.py scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
+For a requested executable keep the editable JSON and run python -m dreamer.native scene.json demo.exe --target windows for Windows x64 or python -m dreamer.native scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.

@@ -11,7 +11,7 @@ from unittest.mock import patch
 class DesktopTests(unittest.TestCase):
     def test_edit_save_reopen(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        import studio
+        from dreamer import studio
         app = studio.QApplication.instance() or studio.QApplication([])
         with tempfile.TemporaryDirectory() as tmp, patch("socket.socket", side_effect=AssertionError):
             s = studio.Studio()

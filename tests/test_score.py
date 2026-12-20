@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 import dreamer
-import score
+from dreamer import score
 
 
 class ScoreTests(unittest.TestCase):
@@ -24,15 +24,15 @@ class ScoreTests(unittest.TestCase):
             dreamer.validate(d)
 
     def test_legacy(self):
-        d = json.loads(Path("example.json").read_text())
+        d = json.loads(Path("examples/example.json").read_text())
         dreamer.validate(d)
         self.assertNotIn("score", d)
         with self.assertRaises(ValueError):
             score.validate(score.default() | {"melody": []})
 
     def test_local_model(self):
-        d = json.loads(Path("song.json").read_text())
-        with patch("score.build_opener") as client:
+        d = json.loads(Path("examples/song.json").read_text())
+        with patch("dreamer.score.build_opener") as client:
             client.return_value.open.return_value = io.BytesIO(
                 json.dumps({"response": json.dumps(d)}).encode())
             result = score.generate("Make a song", "test:1")
@@ -45,7 +45,7 @@ class ScoreTests(unittest.TestCase):
         music["levels"].update(drums=0, bass=0, lead=0)
         music["events"][0]["beat"] = 1
         tone = np.sin(np.arange(12000)*.03)
-        with tempfile.TemporaryDirectory() as tmp, patch("score.speech", return_value=tone):
+        with tempfile.TemporaryDirectory() as tmp, patch("dreamer.score.speech", return_value=tone):
             path = Path(tmp)/"song.wav"
             dreamer.soundtrack(d, path)
             with wave.open(str(path)) as audio:
@@ -69,7 +69,7 @@ class ScoreTests(unittest.TestCase):
         project = dreamer.plan('4 seconds say male "Hi" say female "Hi" say male "Hi"')
         events = project["score"]["events"]
         events.append(events[0] | {"text": "Muted", "level": 0})
-        with patch("score.speech", return_value=np.ones(4800)) as synth:
+        with patch("dreamer.score.speech", return_value=np.ones(4800)) as synth:
             track = score.vocals(project, project["score"])
         self.assertEqual([c.args for c in synth.call_args_list], [("Hi","male"),("Hi","female")])
         self.assertTrue(track.any())

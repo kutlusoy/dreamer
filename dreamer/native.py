@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import dreamer
-import score
+from dreamer import score
 
 
 def numbers(values):
@@ -94,7 +94,7 @@ def build(d, output, target='host'):
         (folder/'project.h').write_text(config)
         voice_header(d, folder/'voice.h')
         exe = folder/('demo.exe' if windows else 'demo')
-        source = Path(__file__).resolve().with_name('player.c')
+        source = Path(__file__).resolve().parents[1] / 'native/player.c'
         result = subprocess.run(cmd + ['-Os', '-std=c11', '-I', tmp, str(source),
                                        '-o', str(exe)] + flags, capture_output=True, text=True)
         if result.returncode:

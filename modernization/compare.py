@@ -7,7 +7,7 @@ import tempfile
 from audit import REV
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import wz3grid
+from dreamer import wz3grid
 
 src = subprocess.check_output(["git", "-C", sys.argv[1], "show",
                                f"{REV}:werkkzeug3/werkkzeug.cpp"]).decode("latin1")

@@ -9,8 +9,8 @@ import wave
 from pathlib import Path
 
 import dreamer
-import native
-import wz3grid
+from dreamer import native
+from dreamer import wz3grid
 
 
 def inspect_video(path, seconds, width, height, fps):

@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import produce
-import wz3grid
+from dreamer import produce
+from dreamer import wz3grid
 
 
 def block(x, y, width=1, **kwargs):
@@ -45,7 +45,7 @@ class GridTests(unittest.TestCase):
             wz3grid.connect([block(i, 0) for i in range(257)]+[block(0, 1, 257)], self.binary)
 
     def test_delivery(self):
-        page = json.loads(Path("grid.json").read_text())
+        page = json.loads(Path("examples/grid.json").read_text())
         result = wz3grid.compile_page(page, self.binary)
         self.assertEqual(result["scenes"], [
             dict(source="tunnel", ops=[dict(type="mirror", amount=100)]),

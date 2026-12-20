@@ -8,9 +8,9 @@ From the repository root, with the normal Python requirements and a C++20 compil
 
 ```sh
 c++ -std=c++20 -O2 modernization/wz3/connect.cpp -o wz3-connect
-python wz3grid.py grid.json compiled.json
+python -m dreamer.wz3grid examples/grid.json compiled.json
 python dreamer.py --spec compiled.json --output grid.mp4
-python -m unittest test_wz3grid
+python -m unittest tests.test_wz3grid
 ```
 
 On Windows use wz3-connect.exe. With Docker Compose, no host compiler or Python is needed:
