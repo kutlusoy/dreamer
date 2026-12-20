@@ -3,6 +3,7 @@
 dreamer/*
 !dreamer/*.py
 dreamer/studio.py
+dreamer/instrument_editor.py
 !native/
 native/*
 !native/player.c

@@ -20,3 +20,6 @@ jobs:
           docker compose run --rm -T render --spec grid.json --name grid --formats mp4 --width 320 --height 180 --fps 12
           test -s output/grid/grid.json
           test -s output/grid/demo.mp4
+          docker compose run --rm -T render --prompt "2 seconds soundfont oboe koto violin" --name instruments --formats wav linux windows
+          test -s output/instruments/soundtrack.wav
+          test -s output/instruments/demo.exe

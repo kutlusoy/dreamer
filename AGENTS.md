@@ -68,6 +68,12 @@ Use one row per part. Choose soprano (60–84), mezzo (57–79), alto (53–74),
 
 Set optional score.style to original, baroque, classical, rock or ambient. Write the actual levels, chords, melody and notes to match the request. Style controls phrasing, explicit patterns control accompaniment. Prefer detached arpeggios for baroque, soft broken chords for classical, accented drums and fifths for rock and slow spacious patterns for ambient. See docs/choir.md and examples/choir.json.
 
+### Instrument tracks
+
+Read docs/instruments.md for the full catalogue and substitute list. For individual instruments add score.bank ("synth" default or "soundfont") and score.tracks. Each track has exactly instrument (catalogue ID), level (integer 0–100), pan (integer -100 to 100), notes (list of [beat, beats, midi, velocity]). Beat 0–2200, duration 0.03125–64 beats, MIDI integer 0–127, velocity integer 1–127. Limit 32 tracks and 4096 notes total. Overlap different pitches for chords. Set levels.drums, bass and lead to zero if replacing the original backing. Use examples/orchestra-synth.json as a reference. Keep all vocals and tracks editable.
+
+Available IDs include violin, viola, cello, double_bass, harp, strings, grand_piano, flute, oboe, clarinet, bassoon, trumpet, trombone, french_horn, tuba, timpani, snare, kick, closed_hat, electric_bass, synth_bass, clean_guitar, distortion_guitar, warm_pad, sitar, koto, shakuhachi and kalimba. Report approximations for instruments outside GM. Choose synth for minimal binaries. SoundFont playback needs a local bank at render time and adds compressed samples to executables.
+
 ## Native delivery
 
 For a requested executable keep the editable JSON and run python -m dreamer.native scene.json demo.exe --target windows for Windows x64 or python -m dreamer.native scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.

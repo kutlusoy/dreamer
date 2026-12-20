@@ -47,6 +47,15 @@ class DesktopTests(unittest.TestCase):
                 action.setChecked(key in ("baritone", "alto"))
             s.add_event()
             self.assertEqual([e["voice"] for e in s.project["score"]["events"][-2:]], ["baritone", "alto"])
+            editor = s.instrument_editor
+            editor.family.setCurrentText("Strings")
+            editor.instrument.setCurrentText("violin")
+            editor.add()
+            editor.insert()
+            editor.notes.item(0, 2).setText("69")
+            editor.fields["pan"].setValue(-25)
+            track = s.project["score"]["tracks"][0]
+            self.assertEqual((track["instrument"], track["notes"][0][2], track["pan"]), ("violin",69,-25))
             name = str(Path(tmp)/"edit.json")
             with patch.object(studio.QFileDialog, "getSaveFileName", return_value=(name, "")):
                 s.save()

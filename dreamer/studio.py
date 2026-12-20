@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 import dreamer
 from dreamer import native
 from dreamer import score, choir
+from dreamer.instrument_editor import InstrumentEditor
 
 
 def row(layout):
@@ -162,6 +163,8 @@ class Studio(QMainWindow):
             line.addWidget(entry)
             entry.editingFinished.connect(self.music_changed)
         self.tabs.addTab(mix, "Mixer & notes")
+        self.instrument_editor = InstrumentEditor(self)
+        self.tabs.addTab(self.instrument_editor, "Instruments")
         voice = QWidget()
         vocals = QVBoxLayout(voice)
         self.events = QTableWidget(0, 8)
@@ -229,6 +232,7 @@ class Studio(QMainWindow):
         for key, entry in self.music.items():
             entry.setText(str(music["levels"][key]) if key in score.LEVELS else
                           ", ".join(map(str, music[key])))
+        self.instrument_editor.refresh()
         self.style_preset.setCurrentText(music.get("style", "original"))
         self.events.setRowCount(len(music["events"]))
         for i, event in enumerate(music["events"]):

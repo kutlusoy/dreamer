@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libsdl2-dev
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libsdl2-dev libfluidsynth3 timgm6mb-soundfont
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - if: runner.os == 'Windows'
@@ -23,3 +23,4 @@ jobs:
       - run: python -m unittest
         env:
           DREAMER_NATIVE: "1"
+          DREAMER_TEST_SF2: ${{ runner.os == 'Linux' && '1' || '' }}

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import dreamer
-from dreamer import score
+from dreamer import score, instruments
 
 
 def numbers(values):
@@ -37,16 +37,34 @@ def header(d):
                         op["amount"]])
         lines.append(numbers(row) + ',')
     lines.append('};')
+    if m.get("tracks") and m.get("bank","synth") == "synth":
+        notes = sorted(instruments.events(d))
+        if notes:
+            lines += ["#define TRACKS 1",
+                      "static const struct Note { int start, end; unsigned char patch, drum, key, vel, level; signed char pan; } notes[]={"]
+            for start, length, *fields in notes:
+                lines.append(numbers([round(start*24000), round((start+length)*24000), *fields])+',')
+            lines += ["};", "static const float shapes[128][3]={"]
+            for program in sorted({note[2] for note in notes}):
+                lines.append(f"[{program}]={{" + ",".join(map(str, instruments.shape(program))) + "},")
+            lines.append("};")
     return '\n'.join(lines)
 
 
 def voice_header(d, path):
     m = d.get("score", score.default())
     with path.open('w') as stream:
-        if not m['events'] or not m['levels']['voice']:
+        sampled = m.get("tracks") and m.get("bank") == "soundfont"
+        vocals = m["events"] and m["levels"]["voice"]
+        if not sampled and not vocals:
             return
-        # Store only occupied seconds, with a small index for silent gaps.
-        samples = score.vocals(d, m).reshape(-1, 8000, 6).mean(axis=2)
+        audio = score.vocals(d, m) if vocals else np.zeros(48000*d["seconds"], dtype="f")
+        if sampled:
+            audio *= m["levels"]["voice"]/100
+            for sec, block in enumerate(instruments.blocks(d)):
+                audio[sec*48000:(sec+1)*48000] += block.mean(axis=1)
+        stream.write("#define SAMPLE_GAIN %d\n" % (100 if sampled else m["levels"]["voice"]))
+        samples = audio.reshape(-1, 8000, 6).mean(axis=2)
         pcm = np.clip(np.rint(samples*100), -127, 127).astype(np.int8)
         offsets = []
         count = 0

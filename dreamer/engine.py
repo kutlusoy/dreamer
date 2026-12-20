@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from dreamer import score
+from dreamer import score, instruments
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
            "orbit": "orbit|planet|eclipse|finsternis"}
@@ -99,6 +99,7 @@ def apply_ops(image, ops):
 def soundtrack(d, path):
     music = d.get("score", score.default())
     levels = {k: v/100 for k, v in music["levels"].items()}
+    tracks = instruments.blocks(d) if music.get("tracks") else None
     voice = score.vocals(d, music) if music["events"] and levels["voice"] else None
     rng = np.random.default_rng(d["seed"])
     root = 55 * 2**((d["seed"] % 5) / 12)
@@ -122,6 +123,8 @@ def soundtrack(d, path):
             if voice is not None:
                 mix += levels["voice"] * voice[sec*48000:(sec+1)*48000]
             stereo = np.stack([mix+levels["lead"]*.44*env*np.sin(phase*k) for k in (.998,1.002)], axis=1)
+            if tracks is not None:
+                stereo += next(tracks)
             out.writeframes((29000*fade[:,None]*np.tanh(stereo)).astype("<i2").tobytes())
 
 

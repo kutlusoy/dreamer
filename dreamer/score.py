@@ -8,7 +8,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 import numpy as np
 
-from dreamer import choir
+from dreamer import choir, instruments
 
 RATE = 48000
 LEVELS = dict(drums=100, bass=100, lead=100, voice=85)
@@ -23,10 +23,11 @@ def validate(score):
     def bounded(x, low, high):
         return type(x) in (float, int) and low <= x <= high
 
-    if not isinstance(score, dict) or set(score) - {"style"} != default().keys():
+    if not isinstance(score, dict) or set(score) - {"style", "tracks", "bank"} != default().keys():
         raise ValueError("Expected levels, chords, melody and events")
     if score.get("style", "original") not in tuple(choir.STYLES):
         raise ValueError("Unknown musical style")
+    instruments.validate(score)
     levels = score["levels"]
     if (not isinstance(levels, dict) or levels.keys() != LEVELS.keys()
             or any(type(v) != int or not 0 <= v <= 100 for v in levels.values())):
@@ -88,6 +89,11 @@ def keywords(prompt, project):
         choir.arrange(s, style)
         if not re.search(r"\d+\s*bpm", words):
             project["bpm"] = choir.STYLES[style].bpm
+    tracks = instruments.sketch(words, project)
+    if tracks:
+        s["tracks"] = tracks
+        s["bank"] = "soundfont" if "soundfont" in tokens else "synth"
+        s["levels"]["lead"] = 0
     nuance = next((k for k in tokens if k in choir.NUANCES), None)
     names = "|".join([*aliases, *VOICES, "duet", *choir.GROUPS])
     cast = rf"(?:{names})(?:\+(?:{names})){{0,7}}"

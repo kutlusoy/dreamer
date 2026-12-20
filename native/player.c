@@ -10,7 +10,62 @@ enum {W=384, H=216};
 static uint32_t pixels[H][W];
 static uint32_t rng = SEED;
 
+#ifdef TRACKS
+// Mix only intersections with this callback's time window.
+static void instruments(double (*bus)[2], int start, int count) {
+    for (unsigned j=0; j<COUNT(notes); ++j) {
+        const struct Note *p=&notes[j];
+        if (p->start>=start+count) break;
+        if (p->end<=start) continue;
+        int patch=p->patch, family=patch/8;
+        double hz=440*exp2((p->key-69)/12.);
+        double amp=.32*p->vel/127*p->level;
+        double left=amp*sqrt(1-p->pan/100.), right=amp*sqrt(1+p->pan/100.);
+        for (int n=p->start>start?p->start:start; n<p->end && n<start+count; n++) {
+            double t=(n-p->start)/(double)RATE, wave;
+            if(p->drum || patch==47) {
+                int key=p->drum?p->drum:44;
+                double tone=patch==47?hz:key<=36?52:85+(key-35)*8;
+                double noise=sin(12.9898*(n-p->start))*43758.5453;
+                double w=(key<=36 || patch==47)?.04:
+                    (key==38 || key==39 || key==40 || key==42 || key==44 ||
+                     key==46 || key==49 || key==51 || key==57)?.88:.34;
+                wave=((1-w)*sin(TAU*(tone*t+2*(1-exp(-55*t))))+
+                      w*(2*(noise-floor(noise))-1))*exp(-(patch==47?6:10+key%7)*t);
+            } else {
+                const float *s=shapes[patch];
+                double phase=TAU*hz*t, harmonic=1;
+                if(family>=5 && family<=9) phase+=.12*sin(TAU*5*t);
+                wave=sin(phase);
+                for(int k=2;k<7;k++) {
+                    harmonic*=s[2];
+                    if((patch==71 || patch==80) && k%2==0) continue;
+                    double ratio=family==1 || family==14?k+.033*k*k:k;
+                    wave+=harmonic*sin(phase*ratio)*(.6+.4*cos(patch*k));
+                }
+                wave*=(1-exp(-t/s[0]))*exp(-s[1]*t);
+            }
+            wave*=fmin(1,(p->end-n)*45./RATE);
+            bus[n-start][0]+=wave*left;
+            bus[n-start][1]+=wave*right;
+        }
+    }
+}
+#endif
+
 static void sound(int16_t *out, int start, int count) {
+#ifdef TRACKS
+    double bus[1024][2]={0};
+    while(count>1024) {
+        sound(out,start,1024);
+        start+=1024;
+        count-=1024;
+        out+=2048;
+    }
+    instruments(bus,start,count);
+#else
+    const double bus[1][2]={{0}};
+#endif
     double root = 55*exp2((SEED%5)/12.);
     for(int n=start;n<start+count;n++) {
         double t=n/(double)RATE, b=t*BPM/60;
@@ -29,12 +84,17 @@ static void sound(int16_t *out, int start, int count) {
             int sample=n%RATE/3;
             const unsigned char *block=voice+offset+17*(sample/32);
             int code=(block[1+sample%32/2]>>(4*(sample%2)))&15;
-            mix+=levels[3]*(code-7)*block[0]/700.;
+            mix+=SAMPLE_GAIN*(code-7)*block[0]/700.;
         }
 #endif
         double gain=29000*fmin(1,(SECONDS-t)*2);
-        *out++=gain*tanh((mix+lead*sin(phase*.998))*.01);
-        *out++=gain*tanh((mix+lead*sin(phase*1.002))*.01);
+#ifdef TRACKS
+        int i=n-start;
+#else
+        int i=0;
+#endif
+        *out++=gain*tanh((mix+bus[i][0]+lead*sin(phase*.998))*.01);
+        *out++=gain*tanh((mix+bus[i][1]+lead*sin(phase*1.002))*.01);
     }
 }
 
