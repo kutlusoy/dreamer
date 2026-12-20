@@ -1,4 +1,10 @@
-# Switchback • Neon
+# Switchback • Neon Focus
+
+[Watch the reduced-blur cut](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/switchback/Neon-focus.mp4) · [Compare frame 222](Focus.jpg)
+
+The foreground blur limit in velocity.h transitions from 34 pixels at 15 metres to 7 pixels at 5 metres along the dominant screen axis. Depth discontinuities reject samples across silhouettes. The original Neon renderer is preserved at commit 9a77302.
+
+## Neon
 
 [Watch the night chase](https://raw.githubusercontent.com/kutlusoy/dreamer/modernization/werkkzeug3/samples/switchback/Neon.mp4)
 
@@ -28,13 +34,13 @@ The alternate cut uses a 12-frame stride at 24 fps. The stance phase compensates
 
 A 120-second continuous chase through a stylized city. The runner follows an 816 m route with ten bends, 16 jumps and 20 lateral dodges. The animation uses a CPU triangle rasterizer at 768 × 432 and 24 fps. Limb motion is procedural. A depth-weighted radial blur is applied to the street before drawing the runner. Street modules and pedestrian models repeat.
 
-## Rendering Neon
+## Rendering Neon Focus
 
 Run the following from this directory on Linux with GCC, FFmpeg and the [Dreamer SoundFont dependencies](../../docs/instruments.md).
 
     PYTHONPATH=../.. python compose.py
     bash render.sh
 
-The first command replaces the score and MP3. Skip it to keep the released recording. The second command replaces Neon.mp4. The JSON opens in Studio for music editing. Its standard scenes are placeholders for the standalone city renderer. To use your own soundtrack supply a 120-second Switchback.mp3 before rendering.
+The first command replaces the score and MP3. Skip it to keep the released recording. The second command replaces Neon-focus.mp4. The JSON opens in Studio for music editing. Its standard scenes are placeholders for the standalone city renderer. To use your own soundtrack supply a 120-second Switchback.mp3 before rendering.
 
 Change route() for bends, lane() and jump() for movement, obstacles() for placement and sprint() for costume and limb animation. Match changes to hurdle spacing in compose.py for the vibraphone cues.
