@@ -3,12 +3,16 @@
 Create procedural music videos and small executable demos on your computer. Dreamer Studio and AI agents share an editable JSON project, so you can switch between prompt-based composition and manual editing.
 
 ![Tunnel, aurora and orbit scenes](docs/images/preview.jpg)
+[Browse the sample gallery with source files, recordings and films](samples/README.md)
+
 
 ## Get started
 
 | Goal | Start here |
 | --- | --- |
 | Edit visuals, music and vocals in a desktop window | [Studio setup and controls](docs/studio.md) |
+| Arrange vocal sections and musical styles | [Choir and expression](docs/choir.md) |
+| Compose instrumental parts | [Instrument editor and catalogue](docs/instruments.md) |
 | Give a creative brief to a coding agent | [Agent and Docker workflow](docs/agents.md) |
 | Render locally or use Python | [CLI and Python API](docs/cli.md) |
 | Build a small standalone player | [Native export](docs/native.md) |
@@ -46,5 +50,8 @@ Find the editable project and exports under `output/first-song/`. The image incl
 | [packaging/](packaging/) | Desktop dependencies and PyInstaller build |
 | [projects/](projects/) | Local inputs mounted read-only in Docker |
 | [output/](output/) | Local render results |
+| [modernization/](modernization/) | Experimental Werkkzeug3 port, inventory and license |
+
+Try the [operator grid](modernization/README.md) with [grid.json](examples/grid.json) or explore the [four-part choir](examples/ensemble.json).
 
 Local projects and output files are ignored by Git. Coding agents should read [AGENTS.md](AGENTS.md) before generating a project.

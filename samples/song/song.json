@@ -1,0 +1,71 @@
+{
+  "seconds": 8,
+  "bpm": 120,
+  "seed": 40,
+  "palette": "ice",
+  "scenes": [
+    "orbit",
+    "aurora"
+  ],
+  "score": {
+    "levels": {
+      "drums": 62,
+      "bass": 100,
+      "lead": 24,
+      "voice": 100
+    },
+    "chords": [
+      0,
+      -4,
+      -2,
+      -5
+    ],
+    "melody": [
+      0,
+      7,
+      12,
+      15,
+      19,
+      12,
+      7,
+      10
+    ],
+    "events": [
+      {
+        "mode": "say",
+        "text": "Welcome to Dreamer",
+        "beat": 0,
+        "beats": 3,
+        "note": 59
+      },
+      {
+        "mode": "sing",
+        "text": "We",
+        "beat": 4,
+        "beats": 2,
+        "note": 57
+      },
+      {
+        "mode": "sing",
+        "text": "are",
+        "beat": 6,
+        "beats": 2,
+        "note": 60
+      },
+      {
+        "mode": "sing",
+        "text": "the",
+        "beat": 8,
+        "beats": 2,
+        "note": 64
+      },
+      {
+        "mode": "sing",
+        "text": "dreamers",
+        "beat": 10,
+        "beats": 2,
+        "note": 69
+      }
+    ]
+  }
+}

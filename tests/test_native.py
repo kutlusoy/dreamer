@@ -22,7 +22,8 @@ class NativeTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform.startswith("linux") and os.getenv("DREAMER_NATIVE"),
                          "Set DREAMER_NATIVE=1 with SDL2 development headers")
     def test_player(self):
-        project = dreamer.plan("1 second tunnel orbit aurora mirror echo invert scanlines")
+        project = dreamer.plan("1 second tunnel orbit aurora mirror echo invert scanlines harp kick")
+        project["score"]["levels"].update(drums=0, bass=0, lead=0)
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             exe = folder/"demo"

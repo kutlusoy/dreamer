@@ -3,9 +3,15 @@
 dreamer/*
 !dreamer/*.py
 dreamer/studio.py
+dreamer/instrument_editor.py
 !native/
 native/*
 !native/player.c
 !examples/
 examples/*
 !examples/*.json
+!modernization/
+modernization/*
+!modernization/wz3/
+!modernization/wz3/connect.cpp
+!modernization/wz3/LICENSE.txt

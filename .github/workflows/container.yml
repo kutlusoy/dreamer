@@ -10,10 +10,16 @@ jobs:
       - name: Produce a vocal demo in an isolated container
         run: |
           export DREAMER_UID=$(id -u) DREAMER_GID=$(id -g)
-          cp examples/song.json projects/song.json
+          cp examples/choir.json projects/song.json
           docker compose run --build --rm -T render --spec /projects/song.json --name smoke --width 320 --height 180 --fps 12
           for file in project.json demo.mp4 soundtrack.wav demo-linux demo.exe manifest.json; do
             test -s "output/smoke/$file"
           done
           docker compose run --rm -T render --spec - --name roundtrip --formats json < output/smoke/project.json
           cmp output/smoke/project.json output/roundtrip/project.json
+          docker compose run --rm -T render --spec grid.json --name grid --formats mp4 --width 320 --height 180 --fps 12
+          test -s output/grid/grid.json
+          test -s output/grid/demo.mp4
+          docker compose run --rm -T render --prompt "2 seconds soundfont oboe koto violin" --name instruments --formats wav linux windows
+          test -s output/instruments/soundtrack.wav
+          test -s output/instruments/demo.exe

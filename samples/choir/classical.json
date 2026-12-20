@@ -1,0 +1,196 @@
+{
+  "seconds": 6,
+  "bpm": 88,
+  "seed": 40,
+  "palette": "neon",
+  "scenes": [
+    "aurora"
+  ],
+  "score": {
+    "levels": {
+      "drums": 0,
+      "bass": 45,
+      "lead": 37,
+      "voice": 85
+    },
+    "chords": [
+      0,
+      -4,
+      -5,
+      0
+    ],
+    "melody": [
+      0,
+      7,
+      3,
+      7,
+      0,
+      7,
+      3,
+      7
+    ],
+    "events": [
+      {
+        "mode": "sing",
+        "note": 45,
+        "text": "We",
+        "beat": 0,
+        "beats": 2,
+        "nuance": "piano",
+        "voice": "bass",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 52,
+        "text": "We",
+        "beat": 0,
+        "beats": 2,
+        "nuance": "piano",
+        "voice": "tenor",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 57,
+        "text": "We",
+        "beat": 0,
+        "beats": 2,
+        "nuance": "piano",
+        "voice": "alto",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 60,
+        "text": "We",
+        "beat": 0,
+        "beats": 2,
+        "nuance": "piano",
+        "voice": "soprano",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 45,
+        "text": "rise",
+        "beat": 2,
+        "beats": 2,
+        "nuance": "crescendo",
+        "voice": "bass",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 52,
+        "text": "rise",
+        "beat": 2,
+        "beats": 2,
+        "nuance": "crescendo",
+        "voice": "tenor",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 57,
+        "text": "rise",
+        "beat": 2,
+        "beats": 2,
+        "nuance": "crescendo",
+        "voice": "alto",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 60,
+        "text": "rise",
+        "beat": 2,
+        "beats": 2,
+        "nuance": "crescendo",
+        "voice": "soprano",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 41,
+        "text": "as",
+        "beat": 4,
+        "beats": 2,
+        "nuance": "legato",
+        "voice": "bass",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 48,
+        "text": "as",
+        "beat": 4,
+        "beats": 2,
+        "nuance": "legato",
+        "voice": "tenor",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 53,
+        "text": "as",
+        "beat": 4,
+        "beats": 2,
+        "nuance": "legato",
+        "voice": "alto",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 68,
+        "text": "as",
+        "beat": 4,
+        "beats": 2,
+        "nuance": "legato",
+        "voice": "soprano",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 41,
+        "text": "one",
+        "beat": 6,
+        "beats": 2,
+        "nuance": "forte",
+        "voice": "bass",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 48,
+        "text": "one",
+        "beat": 6,
+        "beats": 2,
+        "nuance": "forte",
+        "voice": "tenor",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 53,
+        "text": "one",
+        "beat": 6,
+        "beats": 2,
+        "nuance": "forte",
+        "voice": "alto",
+        "level": 50
+      },
+      {
+        "mode": "sing",
+        "note": 68,
+        "text": "one",
+        "beat": 6,
+        "beats": 2,
+        "nuance": "forte",
+        "voice": "soprano",
+        "level": 50
+      }
+    ],
+    "style": "classical"
+  }
+}
