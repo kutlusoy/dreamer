@@ -36,7 +36,8 @@ footer{margin-top:12px}#status{margin-left:auto;color:#d4cbff;overflow-wrap:anyw
 <main>
 <header><strong><b>◩</b> Dreamer <small>STUDIO</small></strong>
 <button id="undo">Undo</button><button id="open">Open JSON</button><input hidden type="file" id="file" accept=".json">
-<button id="save">Save JSON</button><button class="primary" id="export">Export MP4 ↓</button></header>
+<button id="save">Save JSON</button><select id="target" aria-label="Executable platform"><option value="host">This OS</option><option value="windows">Windows x64</option></select>
+<button id="native">Build executable</button><button class="primary" id="export">Export MP4 ↓</button></header>
 <form><input id="prompt" aria-label="Keyword prompt" value="12 seconds neon tunnel aurora orbit echo 120 BPM">
 <select id="engine" aria-label="Composer"><option value="">Keywords</option><option>Ollama</option></select>
 <input id="model" hidden placeholder="Model name" aria-label="Local model">
@@ -290,6 +291,16 @@ $('file').onchange=async e=>{
   e.target.value=''
 }
 $('save').onclick=()=>download(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),'dreamer.json')
+$('native').onclick=async()=>{
+  stop();$('native').disabled=true;message('Compiling native player…')
+  try{
+    const res=await request('native',{project:d,target:$('target').value})
+    const blob=await res.blob()
+    download(blob,res.headers.get('Content-Disposition').includes('.exe')?'dreamer.exe':'dreamer')
+    message('Executable ready · '+blob.size.toLocaleString()+' bytes')
+  }catch(e){report(e)}
+  finally{$('native').disabled=false}
+}
 $('export').onclick=async()=>{
   stop();$('export').disabled=true;message('Rendering 720p…')
   try{

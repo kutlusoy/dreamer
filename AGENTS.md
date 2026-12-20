@@ -43,3 +43,7 @@ Use the same tempo for picture and sound. Write original English lyrics when voc
 All levels are integers 0–100. Chords are repeating bass root offsets every four beats. Melody offsets repeat every half beat relative to the current bass plus two octaves. Both lists accept 1–64 integer semitone offsets from -24 to 24. The bass starts at MIDI 33 + seed modulo 5. For a predictable A root use a seed divisible by five.
 
 Use at most 256 events. Beat is zero-based (0–2200), beats is duration (0.125–16), both can be fractional. Keep beat + beats within seconds × bpm / 60. Note is integer MIDI 36–84, ignored for say. Text must be printable English ASCII, 1–120 characters. Say clips at the event end. Sing stretches speech to the note with a robotic vocoder. Events may overlap for harmonies. Always keep the editable JSON alongside the render.
+
+## Native delivery
+
+For a requested executable keep the editable JSON and run python native.py scene.json demo.exe --target windows for Windows x64 or python native.py scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.

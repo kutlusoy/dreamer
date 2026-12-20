@@ -15,9 +15,11 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libsdl2-dev
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y
       - run: python -m unittest
+        env:
+          DREAMER_NATIVE: "1"

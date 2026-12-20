@@ -9,6 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import dreamer
+import native
+import sys
 import score
 
 export_lock = threading.Lock()
@@ -65,16 +67,26 @@ class Studio(BaseHTTPRequestHandler):
                     path = Path(tmp)/"track.wav"
                     dreamer.soundtrack(d, path)
                     return self.send(path.read_bytes(), "audio/wav")
-                if self.path != "/export":
+                if self.path not in ("/export", "/native"):
                     return self.send_error(404)
                 if not export_lock.acquire(False):
                     return self.send(b"Another export is running", "text/plain", 409)
                 try:
-                    path = Path(tmp)/"dreamer.mp4"
-                    dreamer.render(d, path)
+                    if self.path == "/native":
+                        target = req.get("target", "host")
+                        if target not in ("host", "windows"):
+                            raise ValueError("Invalid target")
+                        ext = ".exe" if target == "windows" or sys.platform == "win32" else ""
+                        path = Path(tmp)/("dreamer" + ext)
+                        native.build(d, path, target)
+                    else:
+                        path = Path(tmp)/"dreamer.mp4"
+                        dreamer.render(d, path)
                     with path.open("rb") as stream:
                         self.send_response(200)
-                        self.send_header("Content-Type", "video/mp4")
+                        self.send_header("Content-Type", "video/mp4" if path.suffix == ".mp4"
+                                         else "application/octet-stream")
+                        self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
                         self.send_header("Content-Length", str(path.stat().st_size))
                         self.end_headers()
                         shutil.copyfileobj(stream, self.wfile)
