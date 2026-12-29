@@ -2,7 +2,7 @@ FROM debian:bookworm-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 HOME=/tmp
 COPY dreamer/ ./dreamer/
-COPY native/player.c ./native/player.c
+COPY native/player.c native/tracer.cpp ./native/
 COPY samples/crossfire/*.cpp samples/crossfire/*.h samples/crossfire/cues.inc ./samples/crossfire/
 COPY samples/switchback/*.cpp samples/switchback/*.h ./samples/switchback/
 COPY samples/meridian/ray/*.cpp samples/meridian/ray/*.h ./samples/meridian/ray/

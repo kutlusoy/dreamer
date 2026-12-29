@@ -14,6 +14,7 @@ from pathlib import Path
 
 import dreamer
 from dreamer import operators
+from dreamer import tracer
 
 FORMAT = 1
 ENTRY = "project.json"
@@ -63,14 +64,49 @@ def _check_block(i, block, catalogue):
         fail("x, y and width must be integers in 0..65535, width at least 1")
     if not all(type(block.get(k, False)) is bool for k in ("hidden", "bypass")):
         fail("hidden and bypass must be true or false")
-    params = block.get("params", {})
-    known = catalogue[block["type"]]["params"]
-    if not isinstance(params, dict) or set(params) - set(known):
-        fail(f"allowed params are {sorted(known)}")
-    for name, value in params.items():
-        spec = known[name]
-        if type(value) is not int or not spec["min"] <= value <= spec["max"]:
-            fail(f"{name} must be an integer in {spec['min']}..{spec['max']}")
+    tracer.check_params(block.get("params", {}), catalogue[block["type"]]["params"], f"Block {i}")
+
+
+def _world(i, params, inputs):
+    """Sort the inputs of a render block into shapes, camera and sky."""
+    world = dict(render=params, camera=None, sky=None, objects=[])
+    for kind, value in inputs:
+        if kind == "object":
+            world["objects"] += value
+        elif kind in ("camera", "sky") and world[kind] is None:
+            world[kind] = value
+        else:
+            raise ValueError(f"Block {i}: render takes shapes, one camera and one sky")
+    world["camera"] = world["camera"] or {}
+    world["sky"] = world["sky"] or {}
+    return world
+
+
+def _evaluate(i, block, spec, inputs):
+    """Output of one block as a (kind, value) pair."""
+    kind, params = block["type"], block.get("params", {})
+    if spec["category"] == "shape":
+        return "object", [dict(shape=kind, params=params, material={}, steps=[])]
+    if kind in ("camera", "sky"):
+        return kind, params
+    if kind == "render":
+        return "picture", dict(source="trace", world=_world(i, params, inputs), ops=[])
+    expected = "object" if spec["category"] == "modify" else "picture"
+    if any(k != expected for k, _ in inputs):
+        raise ValueError(f"Block {i}: {kind} reads {expected} blocks only")
+    if spec["category"] == "modify":
+        shapes = [shape for _, value in inputs for shape in value]
+        if kind == "material":
+            return "object", [dict(shape, material=params) for shape in shapes]
+        step = dict(type=kind, params=params)
+        return "object", [dict(shape, steps=shape["steps"] + [step]) for shape in shapes]
+    if spec["category"] == "source":
+        return "picture", dict(source=kind, ops=[])
+    if spec["category"] == "effect":
+        parent = inputs[0][1]
+        amount = params.get("amount", spec["params"]["amount"]["default"])
+        return "picture", dict(parent, ops=parent["ops"] + [dict(type=kind, amount=amount)])
+    return "timeline", [value for _, value in inputs]
 
 
 def compile_document(document):
@@ -88,25 +124,27 @@ def compile_document(document):
     inputs = connect(blocks)
     values = {}
     scenes = None
+    total = 0
     for i in sorted(range(len(blocks)), key=lambda n: blocks[n]["y"]):
         block = blocks[i]
         if block.get("hidden") or block.get("bypass"):
             continue
-        kind = block["type"]
-        low, high = catalogue[kind]["inputs"]
+        spec = catalogue[block["type"]]
+        low, high = spec["inputs"]
         if not low <= len(inputs[i]) <= high:
-            raise ValueError(f"Block {i}: {kind} takes {low} to {high} inputs, got {len(inputs[i])}")
+            raise ValueError(f"Block {i}: {block['type']} takes {low} to {high} inputs, got {len(inputs[i])}")
         if any(n not in values for n in inputs[i]):
             raise ValueError(f"Block {i}: a timeline cannot feed another block")
-        category = catalogue[kind]["category"]
-        if category == "source":
-            values[i] = dict(source=kind, ops=[])
-        elif category == "effect":
-            parent = values[inputs[i][0]]
-            amount = block.get("params", {}).get("amount", catalogue[kind]["params"]["amount"]["default"])
-            values[i] = dict(source=parent["source"], ops=parent["ops"] + [dict(type=kind, amount=amount)])
+        kind, value = _evaluate(i, block, spec, [values[n] for n in inputs[i]])
+        if kind == "object":
+            # Fan-out and fan-in can double the list on every row.
+            total += len(value)
+            if total > 4 * tracer.MAX_OBJECTS:
+                raise ValueError(f"Block {i}: the page builds too many shapes")
+        if kind != "timeline":
+            values[i] = kind, value
         elif scenes is None:
-            scenes = [values[n] for n in inputs[i]]
+            scenes = value
         else:
             raise ValueError("A page allows only one timeline")
     if scenes is None:
@@ -171,6 +209,8 @@ def main(argv=None):
         sub.add_argument("output", type=Path)
         sub.add_argument("--width", type=int, default=1280)
         sub.add_argument("--height", type=int, default=720)
+    for sub in (frame, render):
+        sub.add_argument("--samples", type=int, help="Override the quality of all 3D scenes.")
     frame.add_argument("--time", type=float, default=0, help="Seconds from the start.")
     render.add_argument("--fps", type=int, default=30)
     args = parser.parse_args(argv)
@@ -187,6 +227,11 @@ def main(argv=None):
                 out.write(json.dumps(load(args.source), indent=2) + "\n")
         else:
             project = compile_document(load(args.file))
+            if args.samples is not None:
+                for scene in project["scenes"]:
+                    if scene["source"] == "trace":
+                        scene["world"]["render"] = dict(scene["world"]["render"], samples=args.samples)
+                dreamer.validate(project)
             if args.command == "frame":
                 if not 0 <= args.time < project["seconds"]:
                     raise ValueError(f"--time must be at least 0 and below {project['seconds']}")

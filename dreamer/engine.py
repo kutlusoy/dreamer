@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from dreamer import score, instruments, films
+from dreamer import score, instruments, films, tracer
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
            "orbit": "orbit|planet|eclipse|finsternis",
@@ -67,8 +67,12 @@ def validate(d):
         raise ValueError("Invalid palette or scenes")
     for item in d["scenes"]:
         node = stack(item)
-        if (not isinstance(node, dict) or set(node) != {"source", "ops"}
-                or node["source"] not in list(EFFECTS)
+        traced = isinstance(node, dict) and node.get("source") == "trace"
+        if traced:
+            tracer.validate(node.get("world"))
+        if (not isinstance(node, dict)
+                or set(node) != {"source", "ops"} | ({"world"} if traced else set())
+                or node["source"] not in [*EFFECTS, "trace"]
                 or not isinstance(node["ops"], list) or len(node["ops"]) > 12):
             raise ValueError("Expected a source and up to 12 operators per scene")
         for op in node["ops"]:
@@ -78,8 +82,9 @@ def validate(d):
                 raise ValueError("Invalid operator or amount (0–100)")
 
 
-def uses_films(d):
-    return any(stack(s)["source"] in films.FILMS for s in d["scenes"])
+def video_only(d):
+    """Films and 3D scenes have no counterpart in the native player."""
+    return any(stack(s)["source"] in (*films.FILMS, "trace") for s in d["scenes"])
 
 
 def apply_ops(image, ops):
@@ -142,10 +147,13 @@ def frame(d, w, h, t):
     pos = t/d["seconds"]*len(d["scenes"])
     node = stack(d["scenes"][int(pos)])
     scene = node["source"]
-    if scene in films.FILMS:
+    if scene in films.FILMS or scene == "trace":
         slot = d["seconds"]/len(d["scenes"])
         local = (pos - int(pos))*slot
-        output = films.frame(scene, local, w, h)
+        if scene == "trace":
+            output = tracer.frame(node["world"], local, w, h, d["seed"] + round(t*1000))
+        else:
+            output = films.frame(scene, local, w, h)
         gain = min(1, local*2, (slot - local)*2)
         if gain < 1:
             output = (output*np.float32(max(0, gain))).astype("uint8")
@@ -193,6 +201,8 @@ def render(d, output, width=1280, height=720, fps=30, workers=None):
     if any(n%2 or n<2 or n>8192 for n in (width,height)) or not 1<=fps<=120:
         raise ValueError("Use even dimensions 2..8192 and 1..120 fps")
     cores = len(os.sched_getaffinity(0)) if hasattr(os,"sched_getaffinity") else os.cpu_count() or 1
+    if any(stack(s)["source"] == "trace" for s in d["scenes"]):
+        workers = 1  # the tracer already uses every core
     workers = workers or min(cores, max(1, 128000000//(width*height*3)))
     if workers < 1:
         raise ValueError("Invalid workers")

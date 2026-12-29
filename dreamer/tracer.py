@@ -1,0 +1,219 @@
+"""Path traced 3D scenes: parameters, animation and the call into native/tracer.cpp."""
+import math
+import subprocess
+
+import numpy as np
+
+from dreamer import films
+
+SHAPES = ["sphere", "box", "cylinder", "torus", "plane"]
+PATTERNS = ["none", "checker", "noise", "stripes"]
+MAX_OBJECTS = 5000
+
+
+def _number(default, low, high, text):
+    return dict(type="number", min=low, max=high, default=default, animatable=True, description=text)
+
+
+def _vector(default, low, high, text):
+    return dict(type="vector", min=low, max=high, default=default, animatable=True, description=text)
+
+
+def _whole(default, low, high, text):
+    return dict(type="int", min=low, max=high, default=default, description=text)
+
+
+_PLACEMENT = dict(
+    position=_vector([0, 0, 0], -1000, 1000, "Center in units, y points up."),
+    rotation=_vector([0, 0, 0], -36000, 36000, "Degrees around x, y and z."),
+    size=_vector([1, 1, 1], .001, 1000, "Half extents. A radius of 1 is size 1."))
+
+PARAMS = {
+    "shape": {
+        "sphere": _PLACEMENT, "box": _PLACEMENT, "cylinder": _PLACEMENT, "plane": _PLACEMENT,
+        "torus": dict(_PLACEMENT, tube=_number(.25, .01, 1, "Tube radius relative to the ring.")),
+    },
+    "material": dict(
+        color=_vector([.8, .8, .8], 0, 1, "Base color as red, green, blue."),
+        color2=_vector([.1, .1, .1], 0, 1, "Second color of the pattern."),
+        pattern=dict(type="choice", choices=PATTERNS, default="none", description="Procedural texture."),
+        pattern_scale=_number(1, .01, 100, "Size of the pattern in units."),
+        roughness=_number(.5, 0, 1, "0 is a mirror, 1 is matte."),
+        metallic=_number(0, 0, 1, "1 for metals."),
+        glass=_number(0, 0, 1, "1 for clear material."),
+        ior=_number(1.45, 1, 2.5, "Index of refraction."),
+        emission=_number(0, 0, 100, "Light given off. Emissive spheres light the scene best.")),
+    "move": dict(
+        offset=_vector([0, 0, 0], -1000, 1000, "Translation."),
+        rotation=_vector([0, 0, 0], -36000, 36000, "Degrees around the world origin."),
+        scale=_number(1, .001, 1000, "Uniform scale around the world origin.")),
+    "repeat": dict(
+        count=_whole(3, 1, 500, "Number of copies."),
+        offset=_vector([2, 0, 0], -1000, 1000, "Added per copy."),
+        rotation=_vector([0, 0, 0], -36000, 36000, "Degrees around the origin, added per copy."),
+        scale=_number(1, .1, 10, "Factor per copy.")),
+    "camera": dict(
+        position=_vector([0, 2, 8], -1000, 1000, "Eye position."),
+        target=_vector([0, .5, 0], -1000, 1000, "Point to look at."),
+        fov=_number(45, 5, 120, "Vertical field of view in degrees."),
+        aperture=_number(0, 0, 2, "Lens radius for depth of field."),
+        focus=_number(0, 0, 1000, "Focus distance, 0 focuses the target.")),
+    "sky": dict(
+        sun_elevation=_number(35, -10, 90, "Degrees above the horizon."),
+        sun_azimuth=_number(40, -36000, 36000, "Degrees around the y axis, 0 is towards +z."),
+        sun_color=_vector([1, .93, .82], 0, 1, "Color of sunlight."),
+        sun_strength=_number(3, 0, 100, "Brightness of the sun."),
+        sun_size=_number(2, .1, 30, "Angular diameter in degrees, larger gives softer shadows."),
+        zenith=_vector([.18, .32, .65], 0, 1, "Sky color overhead."),
+        horizon=_vector([.75, .8, .88], 0, 1, "Sky color at the horizon."),
+        brightness=_number(1, 0, 20, "Brightness of the sky.")),
+    "render": dict(
+        samples=_whole(64, 1, 4096, "Paths per pixel. More is cleaner and slower."),
+        bounces=_whole(5, 1, 16, "Maximum light bounces."),
+        exposure=_number(1, .01, 20, "Overall brightness.")),
+}
+
+
+def _check_value(spec, value, where):
+    def number(x):
+        return type(x) in (int, float) and spec["min"] <= x <= spec["max"]
+
+    def plain(x):
+        if spec["type"] == "vector":
+            return isinstance(x, list) and len(x) == 3 and all(map(number, x))
+        return number(x)
+
+    if spec["type"] == "choice":
+        valid = value in spec["choices"]
+    elif spec["type"] == "int":
+        valid = type(value) is int and number(value)
+    elif isinstance(value, dict):
+        keys = value.get("keys")
+        valid = (set(value) == {"keys"} and isinstance(keys, list) and 1 <= len(keys) <= 256
+                 and all(isinstance(k, list) and len(k) == 2 and type(k[0]) in (int, float)
+                         and plain(k[1]) for k in keys)
+                 and all(a[0] < b[0] for a, b in zip(keys, keys[1:])))
+    else:
+        valid = plain(value)
+    if not valid:
+        hint = spec.get("choices") or f"{spec['type']} in {spec['min']}..{spec['max']}"
+        raise ValueError(f"{where} needs {hint}")
+
+
+def check_params(params, specs, where):
+    if not isinstance(params, dict) or set(params) - set(specs):
+        raise ValueError(f"{where}: allowed params are {sorted(specs)}")
+    for name, value in params.items():
+        _check_value(specs[name], value, f"{where}: {name}")
+
+
+def validate(world):
+    """Check a world as produced by the page compiler."""
+    if not isinstance(world, dict) or set(world) != {"render", "camera", "sky", "objects"}:
+        raise ValueError("A 3D scene needs render, camera, sky and objects")
+    for key in ("render", "camera", "sky"):
+        check_params(world[key], PARAMS[key], key)
+    objects = world["objects"]
+    if not isinstance(objects, list) or not 1 <= len(objects) <= MAX_OBJECTS:
+        raise ValueError(f"A 3D scene needs 1 to {MAX_OBJECTS} shapes")
+    total = 0
+    for item in objects:
+        if (not isinstance(item, dict) or set(item) != {"shape", "params", "material", "steps"}
+                or item["shape"] not in SHAPES or not isinstance(item["steps"], list)
+                or len(item["steps"]) > 32):
+            raise ValueError("Invalid shape")
+        check_params(item["params"], PARAMS["shape"][item["shape"]], item["shape"])
+        check_params(item["material"], PARAMS["material"], "material")
+        copies = 1
+        for step in item["steps"]:
+            if not isinstance(step, dict) or set(step) != {"type", "params"} \
+                    or step["type"] not in ("move", "repeat"):
+                raise ValueError("Invalid transform")
+            check_params(step["params"], PARAMS[step["type"]], step["type"])
+            if step["type"] == "repeat":
+                copies *= step["params"].get("count", PARAMS["repeat"]["count"]["default"])
+        total += copies
+    if total > MAX_OBJECTS:
+        raise ValueError(f"Repeats create {total} shapes, the limit is {MAX_OBJECTS}")
+
+
+def value_at(value, time):
+    """Keys are blended with a smooth ease and held outside their range."""
+    if not isinstance(value, dict):
+        return value
+    keys = value["keys"]
+    if time <= keys[0][0]:
+        return keys[0][1]
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if time < t1:
+            u = (time - t0) / (t1 - t0)
+            u = u*u*(3 - 2*u)
+            if isinstance(a, list):
+                return [x + (y - x)*u for x, y in zip(a, b)]
+            return a + (b - a)*u
+    return keys[-1][1]
+
+
+def _resolve(params, specs, time):
+    return {name: value_at(params.get(name, spec["default"]), time) for name, spec in specs.items()}
+
+
+def _rotation(degrees):
+    x, y, z = (math.radians(d) for d in degrees)
+    rx = np.array([[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]])
+    ry = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
+    rz = np.array([[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]])
+    return rz @ ry @ rx
+
+
+def placements(item, time):
+    """All copies of one shape as (matrix, position) pairs."""
+    p = _resolve(item["params"], PARAMS["shape"][item["shape"]], time)
+    result = [(_rotation(p["rotation"]) @ np.diag(p["size"]), np.array(p["position"], float))]
+    for step in item["steps"]:
+        s = _resolve(step["params"], PARAMS[step["type"]], time)
+        offset = np.array(s["offset"], float)
+        if step["type"] == "move":
+            turn = _rotation(s["rotation"]) * s["scale"]
+            result = [(turn @ m, turn @ c + offset) for m, c in result]
+        else:
+            copies = []
+            for i in range(s["count"]):
+                turn = _rotation([d*i for d in s["rotation"]]) * s["scale"]**i
+                copies += [(turn @ m, turn @ (c + offset*i)) for m, c in result]
+            result = copies
+    return result
+
+
+def scene_text(world, time, width, height, seed):
+    render = _resolve(world["render"], PARAMS["render"], time)
+    camera = _resolve(world["camera"], PARAMS["camera"], time)
+    sky = _resolve(world["sky"], PARAMS["sky"], time)
+    elevation, azimuth = math.radians(sky["sun_elevation"]), math.radians(sky["sun_azimuth"])
+    sun = [math.cos(elevation)*math.sin(azimuth), math.sin(elevation),
+           math.cos(elevation)*math.cos(azimuth)]
+    values = [width, height, render["samples"], render["bounces"], seed, render["exposure"],
+              *camera["position"], *camera["target"], camera["fov"], camera["aperture"], camera["focus"],
+              *sun, *(c*sky["sun_strength"] for c in sky["sun_color"]), sky["sun_size"],
+              *(c*sky["brightness"] for c in sky["zenith"]),
+              *(c*sky["brightness"] for c in sky["horizon"])]
+    rows = []
+    for item in world["objects"]:
+        m = _resolve(item["material"], PARAMS["material"], time)
+        tube = value_at(item["params"].get("tube", .25), time)
+        for matrix, position in placements(item, time):
+            rows.append([SHAPES.index(item["shape"]), tube, *matrix.T.flat, *position,
+                         *m["color"], *m["color2"], m["roughness"], m["metallic"], m["glass"],
+                         m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"]])
+    lines = [" ".join(map(str, values)), str(len(rows))]
+    lines += [" ".join(f"{v:.9g}" for v in row) for row in rows]
+    return "\n".join(lines) + "\n"
+
+
+def frame(world, time, width, height, seed):
+    exe, folder = films.prepare("tracer")
+    text = scene_text(world, time, width, height, seed % 2**32)
+    result = subprocess.run([str(exe)], input=text.encode(), capture_output=True, cwd=folder)
+    if result.returncode or len(result.stdout) != width*height*3:
+        raise RuntimeError("The path tracer failed")
+    return np.frombuffer(result.stdout, "uint8").reshape(height, width, 3).copy()

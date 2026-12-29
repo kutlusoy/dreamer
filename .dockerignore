@@ -7,6 +7,7 @@ dreamer/instrument_editor.py
 !native/
 native/*
 !native/player.c
+!native/tracer.cpp
 !examples/
 examples/*
 !examples/*.json

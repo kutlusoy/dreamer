@@ -16,7 +16,7 @@ For experimental raster pages, read modernization/README.md. Write blocks in pla
 
 ## .dreamer files
 
-For a demo the user wants to keep and edit, deliver `demos/<name>.dreamer`. Read docs/format.md, then run `python -m dreamer.document ops` to get the available blocks. Write the page as JSON outside the repository, build the file with `python -m dreamer.document pack page.json demos/<name>.dreamer`, check it, and look at single pictures from the `frame` command before rendering. To revise a demo, unpack it, keep unaffected blocks and pack it under a new name unless the user asks to replace it. Blocks can only use listed types. Say so when a request needs something else.
+For a demo the user wants to keep and edit, deliver `demos/<name>.dreamer`. Read docs/format.md, then run `python -m dreamer.document ops` to get the available blocks. Write the page as JSON outside the repository, build the file with `python -m dreamer.document pack page.json demos/<name>.dreamer`, check it, and look at single pictures from the `frame` command before rendering. To revise a demo, unpack it, keep unaffected blocks and pack it under a new name unless the user asks to replace it. For realistic pictures use the 3D blocks (shapes, material, move, repeat, camera, sky, render). Judge them with `frame --samples 16` and tell the user the expected render time before starting a long video. Blocks can only use listed types. Say so when a request needs something else.
 
 ## Project format
 

@@ -418,6 +418,7 @@ class Studio(QMainWindow):
     def update_source(self):
         d = copy.deepcopy(self.project)
         d["scenes"][self.index]["source"] = self.source.currentText()
+        d["scenes"][self.index].pop("world", None)
         self.commit(d)
 
     def pick_op(self, i):

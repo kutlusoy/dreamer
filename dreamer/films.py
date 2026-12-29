@@ -1,4 +1,4 @@
-"""Film scenes drawn by the C++ renderers that ship with the samples."""
+"""Film scenes of the samples and the build step for all C++ renderers."""
 import os
 import shutil
 import subprocess
@@ -27,12 +27,16 @@ def _folder():
     return Path(_cache.name)
 
 
+def source_of(name):
+    return ROOT / ("native/tracer.cpp" if name == "tracer" else FILMS[name][0])
+
+
 def compile_film(name, folder):
     compiler = os.environ.get("CXX") or shutil.which("g++")
     if not compiler:
-        raise RuntimeError("Film scenes need g++. Install GCC or set CXX.")
+        raise RuntimeError("Film and 3D scenes need g++. Install GCC or set CXX.")
     exe = folder / (name + (".exe" if sys.platform == "win32" else ""))
-    cmd = [compiler, "-std=c++17", "-O3", str(ROOT / FILMS[name][0]), "-o", str(exe)]
+    cmd = [compiler, "-std=c++17", "-O3", "-pthread", str(source_of(name)), "-o", str(exe)]
     if name == "flyby":
         cmd.insert(1, "-fopenmp")
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -143,6 +147,6 @@ def frame(name, seconds, width, height):
 if __name__ == "__main__":
     target = Path(sys.argv[1]).resolve()
     target.mkdir(parents=True, exist_ok=True)
-    for film in FILMS:
+    for film in [*FILMS, "tracer"]:
         compile_film(film, target)
     make_textures(target)

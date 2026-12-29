@@ -27,6 +27,28 @@ row 1     [scanlines][ mirror  ][ echo    ]
 row 2     [           timeline            ]
 ```
 
+## 3D scenes
+
+Shapes, materials and transforms feed a `render` block, which path traces them on the CPU. Its output is a picture like any other source and can go through effects into the timeline.
+
+```text
+columns   0         4         8
+row 0     [ plane   ][ sphere  ]
+row 1     [material ][material ][camera][sky]
+row 2     [            render              ]
+row 3     [           timeline             ]
+```
+
+A block reads only the row directly above. Carry a shape, camera or sky further down with a `move` block without parameters, or with another block that reads it. A camera or sky can also sit directly in the row above `render`.
+
+Numbers and vectors marked `animatable` accept keys in place of a value. Times are seconds from the start of the scene, values are eased between keys.
+
+```json
+"position": {"keys": [[0, [-3, 2, 8]], [6, [3, 2, 7]]]}
+```
+
+[still-life.dreamer](../demos/still-life.dreamer) is a complete example. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--samples 16` first. 3D scenes export to video only, not to native players.
+
 ## Edit by hand
 
 ```sh

@@ -8,7 +8,7 @@ a = Analysis(
     [str(root / 'studio.py')],
     pathex=[str(root)],
     binaries=[],
-    datas=[(str(root / 'native/player.c'), 'native'), (str(root / 'AGENTS.md'), '.'), (str(root / 'LICENSE'), '.'),
+    datas=[(str(root / 'native/player.c'), 'native'), (str(root / 'native/tracer.cpp'), 'native'), (str(root / 'AGENTS.md'), '.'), (str(root / 'LICENSE'), '.'),
            *[(str(f), str(f.parent.relative_to(root)))
              for folder in ('crossfire', 'switchback', 'meridian/ray')
              for pattern in ('*.cpp', '*.h', '*.inc')
