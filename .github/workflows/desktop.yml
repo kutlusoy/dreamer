@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen
@@ -30,15 +30,10 @@ jobs:
         run: |
           dist/Dreamer/Dreamer --smoke-test
           tar -C dist -czf Dreamer-linux.tar.gz Dreamer
-      - if: runner.os == 'macOS'
-        run: |
-          dist/Dreamer.app/Contents/MacOS/Dreamer --smoke-test
-          ditto -c -k --keepParent dist/Dreamer.app Dreamer-mac.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Dreamer-${{ runner.os }}
           path: |
             Dreamer-windows.zip
             Dreamer-linux.tar.gz
-            Dreamer-mac.zip
           if-no-files-found: error

@@ -36,10 +36,6 @@ def compile_film(name, folder):
     if name == "flyby":
         cmd.insert(1, "-fopenmp")
     result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode and "-fopenmp" in cmd:
-        # Apple clang ships without OpenMP.
-        cmd.remove("-fopenmp")
-        result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError(f"Could not build the {name} renderer. " + result.stderr[:600])
     return exe

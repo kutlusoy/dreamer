@@ -106,9 +106,7 @@ def build(d, output, target='host'):
     windows = target == 'windows' or sys.platform == 'win32'
     cmd = compiler('windows' if windows else target)
     flags = ['-Wl,--subsystem,windows', '-lgdi32', '-lwinmm', '-luser32', '-s'] if windows else [
-        '-I/usr/include/SDL2', '-lSDL2', '-lm', '-Wl,-x' if sys.platform == 'darwin' else '-s']
-    if sys.platform == 'darwin' and not windows:
-        flags += subprocess.check_output(['sdl2-config', '--cflags', '--libs'], text=True).split()
+        '-I/usr/include/SDL2', '-lSDL2', '-lm', '-s']
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         (folder/'project.h').write_text(config)

@@ -2,7 +2,7 @@
 
 ![Dreamer Studio desktop editor](images/studio.png)
 
-Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows, Dreamer.app on macOS, or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. The keyword composer, editing and rendering work offline.
+Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. The keyword composer, editing and rendering work offline.
 
 To run from source, use Python 3.10–3.13 and run these commands inside the project directory.
 

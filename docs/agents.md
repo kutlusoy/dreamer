@@ -38,7 +38,7 @@ For your own file, save it under `projects/` and use `--spec /projects/my-song.j
 docker compose run --rm -T render --prompt "8 seconds ice tunnel echo 120 BPM" --name tunnel-v1 --formats mp4
 ```
 
-The Studio desktop packages and macOS native player are separate host builds. See [AGENTS.md](../AGENTS.md) for the full agent workflow and project format.
+The Studio desktop packages are separate host builds. See [AGENTS.md](../AGENTS.md) for the full agent workflow and project format.
 
 ## Direct a demo with an AI agent
 

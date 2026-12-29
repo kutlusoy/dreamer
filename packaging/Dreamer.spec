@@ -1,5 +1,4 @@
 # -*- mode: python ; coding: utf-8 -*-
-import sys
 from pathlib import Path
 
 root = Path(SPECPATH).parent
@@ -50,5 +49,3 @@ coll = COLLECT(
     upx_exclude=[],
     name='Dreamer',
 )
-if sys.platform == 'darwin':
-    app = BUNDLE(coll, name='Dreamer.app', bundle_identifier='org.dreamer.studio')
