@@ -1,7 +1,6 @@
 """Compile validated Dreamer projects into small native players."""
 import argparse
 import importlib.util
-import json
 import shutil
 import subprocess
 import sys
@@ -128,5 +127,6 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--target', choices=['host', 'windows'], default='host')
     args = parser.parse_args()
-    build(json.loads(args.project.read_text(encoding="utf-8")), args.output, args.target)
+    from dreamer import document
+    build(document.read_project(args.project), args.output, args.target)
     print(f'{args.output} ({args.output.stat().st_size:,} bytes)')

@@ -1,5 +1,4 @@
 import importlib.util
-import json
 import os
 import tempfile
 import unittest
@@ -56,11 +55,12 @@ class DesktopTests(unittest.TestCase):
             editor.fields["pan"].setValue(-25)
             track = s.project["score"]["tracks"][0]
             self.assertEqual((track["instrument"], track["notes"][0][2], track["pan"]), ("violin",69,-25))
-            name = str(Path(tmp)/"edit.json")
+            name = str(Path(tmp)/"edit.dreamer")
             with patch.object(studio.QFileDialog, "getSaveFileName", return_value=(name, "")):
                 s.save()
             s.scene_action("Delete")
             with patch.object(studio.QFileDialog, "getOpenFileName", return_value=(name, "")):
                 s.open_file()
-            self.assertEqual(s.project, json.loads(Path(name).read_text()))
+            from dreamer import document
+            self.assertEqual(s.project, document.read_project(name))
             self.assertTrue(s.close())

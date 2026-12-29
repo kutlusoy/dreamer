@@ -24,6 +24,18 @@ class DocumentTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 document.save(page, target)
 
+    def test_from_project(self):
+        project = dreamer.plan("3 seconds orbit tunnel 120 BPM")
+        project["scenes"] = [dict(source="orbit", ops=[dict(type="mirror", amount=40)]),
+                             dict(source="tunnel", ops=[]),
+                             dict(source="aurora", ops=[dict(type="echo", amount=1), dict(type="invert", amount=2)])]
+        self.assertEqual(document.compile_document(document.from_project(project)), project)
+
+    def test_examples(self):
+        for path in Path("examples").glob("*.dreamer"):
+            with self.subTest(path.name):
+                dreamer.validate(document.read_project(path))
+
     def test_catalogue(self):
         catalogue = operators.catalogue()
         self.assertEqual({k for k, v in catalogue.items() if v["category"] == "source"},

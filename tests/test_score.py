@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 
 import dreamer
-from dreamer import score
+from dreamer import document, score
 
 
 class ScoreTests(unittest.TestCase):
@@ -24,14 +24,14 @@ class ScoreTests(unittest.TestCase):
             dreamer.validate(d)
 
     def test_legacy(self):
-        d = json.loads(Path("examples/example.json").read_text())
+        d = document.read_project("examples/example.dreamer")
         dreamer.validate(d)
         self.assertNotIn("score", d)
         with self.assertRaises(ValueError):
             score.validate(score.default() | {"melody": []})
 
     def test_local_model(self):
-        d = json.loads(Path("examples/song.json").read_text())
+        d = document.read_project("examples/song.dreamer")
         with patch("dreamer.score.build_opener") as client:
             client.return_value.open.return_value = io.BytesIO(
                 json.dumps({"response": json.dumps(d)}).encode())

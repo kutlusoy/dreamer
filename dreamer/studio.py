@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 import dreamer
+from dreamer import document
 from dreamer import native
 from dreamer import score, choir
 from dreamer.instrument_editor import InstrumentEditor
@@ -74,8 +75,8 @@ class Studio(QMainWindow):
         brand.setObjectName("brand")
         top.addWidget(brand)
         top.addStretch()
-        for name, action in [("Undo", self.undo), ("Open JSON", self.open_file),
-                             ("Save JSON", self.save), ("WAV", lambda: self.export("wav")),
+        for name, action in [("Undo", self.undo), ("Open", self.open_file),
+                             ("Save", self.save), ("WAV", lambda: self.export("wav")),
                              ("MP4", lambda: self.export("mp4"))]:
             button(top, name, action)
         self.target = choice(top, ["This OS", "Windows x64"])
@@ -539,10 +540,13 @@ class Studio(QMainWindow):
             self.refresh()
 
     def open_file(self):
-        name, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Projects (*.json)")
+        name, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Projects (*.dreamer *.json)")
         if name:
             try:
-                if self.commit(json.loads(Path(name).read_text(encoding="utf-8")), 0):
+                project = document.read_project(name)
+                if any(dreamer.stack(x)["source"] == "trace" for x in project["scenes"]):
+                    raise ValueError("Studio cannot edit 3D blocks yet. Use python -m dreamer.document unpack.")
+                if self.commit(project, 0):
                     self.path, self.saved = Path(name), self.project
                     self.prompt.clear()
                     self.refresh()
@@ -550,12 +554,15 @@ class Studio(QMainWindow):
                 QMessageBox.warning(self, "Open project", str(exc))
 
     def save(self):
-        name, _ = QFileDialog.getSaveFileName(self, "Save project", str(self.path or "dreamer.json"),
-                                              "Projects (*.json)")
+        name, _ = QFileDialog.getSaveFileName(self, "Save project", str(self.path or "project.dreamer"),
+                                              "Dreamer (*.dreamer);;JSON (*.json)")
         if not name:
             return
         file = QSaveFile(name)
-        data = json.dumps(self.project, indent=2).encode()
+        if name.endswith(".json"):
+            data = json.dumps(self.project, indent=2).encode()
+        else:
+            data = document.to_bytes(document.from_project(self.project))
         if not file.open(QIODevice.WriteOnly) or file.write(data) != len(data) or not file.commit():
             QMessageBox.warning(self, "Save failed", file.errorString())
             return

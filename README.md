@@ -1,6 +1,6 @@
 # Dreamer
 
-Create procedural music videos and small executable demos on your computer. Dreamer Studio and AI agents share an editable JSON project, so you can switch between prompt-based composition and manual editing.
+Create procedural music videos and small executable demos on your computer. Dreamer Studio and AI agents share an editable `.dreamer` project, so you can switch between prompt-based composition and manual editing.
 
 ![Tunnel, aurora and orbit scenes](docs/images/preview.jpg)
 [Three ray traced samples with a film and stills](samples/README.md)
@@ -26,14 +26,14 @@ python -m pip install -r packaging/desktop-requirements.txt
 python studio.py
 ```
 
-Open [examples/song.json](examples/song.json) to edit a demo with speech and singing. Vocal playback needs FFmpeg with Flite.
+Open [examples/song.dreamer](examples/song.dreamer) to edit a demo with speech and singing. Vocal playback needs FFmpeg with Flite.
 
 ### Produce without a desktop
 
 With Docker Compose v2 and Linux containers, run the bundled example from the repository root.
 
 ```sh
-docker compose run --build --rm -T render --spec song.json --name first-song
+docker compose run --build --rm -T render --spec song.dreamer --name first-song
 ```
 
 Find the editable project and exports under `output/first-song/`. The image includes the examples at its working directory. Use a fresh job name each time. See [container setup](docs/agents.md) for Linux user IDs and custom project paths.
@@ -53,7 +53,7 @@ Find the editable project and exports under `output/first-song/`. The image incl
 | [samples/](samples/) | Ray traced sample scenes |
 | [demos/](demos/) | Your own `.dreamer` files |
 
-Explore the [four-part choir](examples/ensemble.json).
+Explore the [four-part choir](examples/ensemble.dreamer).
 
 ## Demo files
 

@@ -28,6 +28,9 @@ def inspect_video(path, seconds, width, height, fps):
 
 
 def produce(project, root, name, formats=None, width=1280, height=720, fps=30, workers=None):
+    page = project if isinstance(project, dict) and "blocks" in project else None
+    if page is not None:
+        project = document.compile_document(page)
     dreamer.validate(project)
     native_only = {"linux", "windows"}
     if formats is None:
@@ -40,7 +43,7 @@ def produce(project, root, name, formats=None, width=1280, height=720, fps=30, w
         raise ValueError("Unknown format")
     dest = root / name
     dest.mkdir(exist_ok=False)
-    (dest / "project.json").write_text(json.dumps(project, indent=2)+"\n", encoding="utf-8")
+    document.save(page or document.from_project(project), dest / "project.dreamer")
     seconds = project["seconds"]
     if "mp4" in formats:
         path = dest / "demo.mp4"
@@ -70,7 +73,7 @@ def produce(project, root, name, formats=None, width=1280, height=720, fps=30, w
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--spec", help="Project JSON path or - for stdin")
+    source.add_argument("--spec", help=".dreamer or JSON path, or - for JSON on stdin")
     source.add_argument("--prompt", help="Offline keyword prompt")
     parser.add_argument("--name", required=True, help="New job directory under /output")
     parser.add_argument("--formats", nargs="+", choices=["json","mp4","wav","linux","windows"],
@@ -84,7 +87,7 @@ if __name__ == "__main__":
         if args.spec == "-":
             data = json.load(sys.stdin)
         elif args.spec and args.spec.endswith(".dreamer"):
-            data = document.compile_document(document.load(args.spec))
+            data = document.load(args.spec)
         elif args.spec:
             data = json.loads(Path(args.spec).read_text(encoding="utf-8"))
         else:

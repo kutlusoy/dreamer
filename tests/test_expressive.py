@@ -1,11 +1,10 @@
-import json
 import os
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from dreamer import score
+from dreamer import document, score
 
 
 class VocalEngineTests(unittest.TestCase):
@@ -18,8 +17,7 @@ class VocalEngineTests(unittest.TestCase):
     @unittest.skipUnless(all(os.getenv("DREAMER_PIPER_" + name)
                              for name in ("MALE", "FEMALE")), "Requires Piper models")
     def test_cpu_choir(self):
-        project = json.loads((Path(__file__).resolve().parents[1] /
-                              "examples/choir.json").read_text())
+        project = document.read_project(Path(__file__).resolve().parents[1] / "examples/choir.dreamer")
         music = dict(project["score"], vocal_engine="piper-world")
         samples = score.vocals(project, music)
         self.assertEqual(len(samples), score.RATE * project["seconds"])

@@ -10,5 +10,5 @@ native/*
 !native/tracer.cpp
 !examples/
 examples/*
-!examples/*.json
+!examples/*.dreamer
 !LICENSE

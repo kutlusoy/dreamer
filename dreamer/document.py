@@ -4,6 +4,7 @@ The wiring rules follow WerkPage::Connect1 of Werkkzeug3 (BSD-2-Clause,
 see LICENSE).
 """
 import argparse
+import io
 import json
 import re
 import struct
@@ -168,17 +169,25 @@ def load(path):
     return document
 
 
-def save(document, path, overwrite=False):
+def to_bytes(document):
     compile_document(document)
     text = json.dumps(document, indent=2) + "\n"
     if len(text.encode()) > LIMIT:
         raise ValueError("Project is too large")
-    # A fixed timestamp keeps files identical for identical content.
+    # Fixed timestamp and system keep files identical for identical content.
     info = zipfile.ZipInfo(ENTRY, (1980, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_DEFLATED
     info.create_system = 3
-    with zipfile.ZipFile(path, "w" if overwrite else "x") as archive:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr(info, text)
+    return buffer.getvalue()
+
+
+def save(document, path, overwrite=False):
+    data = to_bytes(document)
+    with open(path, "wb" if overwrite else "xb") as out:
+        out.write(data)
 
 
 def write_png(path, rgb, width, height):
@@ -189,6 +198,36 @@ def write_png(path, rgb, width, height):
     with open(path, "xb") as out:
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(lines)) + chunk(b"IEND", b""))
+
+
+def from_project(project):
+    """A page for a plain scene project: one column per scene, joined by the timeline."""
+    dreamer.validate(project)
+    scenes = [dreamer.stack(s) for s in project["scenes"]]
+    if any(s["source"] == "trace" for s in scenes):
+        raise ValueError("3D scenes cannot be turned back into blocks")
+    depth = max(len(s["ops"]) for s in scenes)
+    blocks = []
+    for i, scene in enumerate(scenes):
+        row = depth - len(scene["ops"])
+        blocks.append(dict(type=scene["source"], x=4*i, y=row, width=4))
+        blocks += [dict(type=op["type"], x=4*i, y=row+n, width=4, params=dict(amount=op["amount"]))
+                   for n, op in enumerate(scene["ops"], 1)]
+    blocks.append(dict(type="timeline", x=0, y=depth+1, width=4*len(scenes)))
+    settings = {k: project[k] for k in (*SETTINGS, "score") if k in project}
+    return dict(format=FORMAT, **settings, blocks=blocks)
+
+
+def read_project(path):
+    """The renderable project of a .dreamer or JSON file."""
+    path = Path(path)
+    if path.suffix == ".dreamer":
+        return compile_document(load(path))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "blocks" in data:
+        return compile_document(data)
+    dreamer.validate(data)
+    return data
 
 
 def main(argv=None):
@@ -222,7 +261,10 @@ def main(argv=None):
             project = compile_document(load(args.file))
             print(f"OK: {len(project['scenes'])} scenes, {project['seconds']} seconds")
         elif args.command == "pack":
-            save(json.loads(args.source.read_text(encoding="utf-8")), args.target, args.force)
+            data = json.loads(args.source.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "blocks" not in data:
+                data = from_project(data)
+            save(data, args.target, args.force)
         elif args.command == "unpack":
             with args.target.open("w" if args.force else "x", encoding="utf-8") as out:
                 out.write(json.dumps(load(args.source), indent=2) + "\n")

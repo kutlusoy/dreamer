@@ -15,10 +15,10 @@ Install FFmpeg with ffplay for audio preview and libx264 and AAC for MP4. Put ff
 
 ## Edit a project
 
-1. Choose **Open JSON** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Compose**. This replaces the current timeline. Undo restores the previous project.
+1. Choose **Open** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Compose**. This replaces the current timeline. Undo restores the previous project.
 2. Select a scene in the timeline. Change its source, add operators and adjust their strength from 0 to 100. The arrows change processing order. Duplicate a scene to try a variation.
 3. Scrub or play from the current position. A playback timer drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
-4. **Save JSON** writes the editable project to disk. **MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved JSON.
+4. **Save** writes the editable project to disk. **MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved file.
 
 Studio uses a linear stack per scene. Mirror reflects the left half, echo blends a horizontally shifted copy, invert reverses colors, and scanlines darken alternate rows. The keyword parser applies named operators to all scenes in prompt order. For different effects per scene, edit the stacks or ask an agent to write them.
 
@@ -36,11 +36,11 @@ Without a model, select **Keywords** and enter this exact example using straight
 8 seconds ice orbit aurora 120 BPM say "Welcome to Dreamer" sing "We are the dreamers"
 ```
 
-Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.json](../examples/song.json). The **Mixer & notes** and **Vocal sequencer** panels lets you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
+Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.dreamer](../examples/song.dreamer). The **Mixer & notes** and **Vocal sequencer** panels lets you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
 
 ### Solo, duet and choir
 
-Open [ensemble.json](../examples/ensemble.json) to hear two spoken lines (0–4 s), two sung solos (4–8 s), a duet (8–12 s) and a four-part choir (12–16 s). For a quick keyword sketch use:
+Open [ensemble.dreamer](../examples/ensemble.dreamer) to hear two spoken lines (0–4 s), two sung solos (4–8 s), a duet (8–12 s) and a four-part choir (12–16 s). For a quick keyword sketch use:
 
 ```text
 12 seconds orbit male say "Can you hear me" female say "Yes" male sing "One" female sing "Two" duet "We rise" choir "We are one"
@@ -50,4 +50,4 @@ In **Vocal sequencer**, choose a preset and use **+ Voice at playhead** or selec
 
 **Voice requirements**. Use an FFmpeg build with the `flite` filter and voices `slt` (female) and `rms` (male). Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
 
-Save JSON to keep everything editable. WAV exports the stereo mix. MP4 combines the same mix with the visuals. You can reopen JSON without the original AI model.
+Save the project to keep everything editable. WAV exports the stereo mix. MP4 combines the same mix with the visuals. You can reopen it without the original AI model.

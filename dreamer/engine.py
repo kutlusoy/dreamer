@@ -223,7 +223,7 @@ def main():
     parser = argparse.ArgumentParser(description="Render a procedural music video locally.")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--prompt", help='English or German keywords, e.g. "8 seconds fire tunnel 135 BPM"')
-    source.add_argument("--spec", help='Read a JSON scene plan from this file.', type=Path)
+    source.add_argument("--spec", help='Read a .dreamer or JSON file.', type=Path)
     parser.add_argument("--output", help='Write a new MP4 file (default demo.mp4).', default="demo.mp4")
     parser.add_argument("--plan", help='Print the validated JSON plan without rendering.', action="store_true")
     for key, default in (("width", 1280), ("height", 720)):
@@ -232,11 +232,8 @@ def main():
     parser.add_argument("--fps", type=int, default=30, help="Frames per second, 1–120 (default 30).")
     parser.add_argument("--workers", type=int, help="Render threads (default automatic).")
     args = parser.parse_args()
-    if args.spec and args.spec.suffix == ".dreamer":
-        from dreamer import document
-        spec = document.compile_document(document.load(args.spec))
-    else:
-        spec = json.loads(args.spec.read_text()) if args.spec else plan(args.prompt)
+    from dreamer import document
+    spec = document.read_project(args.spec) if args.spec else plan(args.prompt)
     validate(spec)
     if args.plan:
         print(json.dumps(spec, indent=2))

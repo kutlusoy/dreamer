@@ -2,7 +2,7 @@
 
 ![Studio Instruments tab](images/instruments.png)
 
-Open [orchestra-synth.json](../examples/orchestra-synth.json) for compact playback or [orchestra.json](../examples/orchestra.json) for the same score using a local SoundFont. This 24-second study moves from strings, flute and harp to koto, kalimba, sitar and shakuhachi at 8 seconds, then guitar, synth bass and drums at 16 seconds.
+Open [orchestra-synth.dreamer](../examples/orchestra-synth.dreamer) for compact playback or [orchestra.dreamer](../examples/orchestra.dreamer) for the same score using a local SoundFont. This 24-second study moves from strings, flute and harp to koto, kalimba, sitar and shakuhachi at 8 seconds, then guitar, synth bass and drums at 16 seconds.
 
 In **Instruments** select a family and sound. Click **+ Track**, move the playhead and click **+ Note at playhead**. Double-click a cell to edit onset, duration, MIDI pitch or velocity. Add notes at the same beat to form chords. Select an existing track to change level, pan or sound. **Replace sound** keeps its notes. The original drums, bass and lead levels in **Mixer & notes** are independent of these tracks.
 

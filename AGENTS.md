@@ -5,10 +5,10 @@
 When the user requests container production or wants a complete demo from this repository, use the following workflow with a terminal-enabled agent. The agent interprets the creative prompt. The render container requires no model or API credentials.
 
 1. From the repository root check Docker Compose v2 with `docker compose version` and check engine availability with `docker info`. On Linux use `export DREAMER_UID=$(id -u) DREAMER_GID=$(id -g)` if your IDs differ from 1000. Use the same environment for subsequent steps.
-2. Choose a fresh job name, for example `orbit-v1`. Compose the full project using the specification below and save it in `projects/orbit-v1.json`. Use a new version for revisions. Preserve the user's original files. Use the spec route for free-form requests. The direct --prompt option recognizes only keywords.
-3. Run `docker compose run --build --rm -T render --spec /projects/orbit-v1.json --name orbit-v1`. Append `--formats mp4 wav` for media only, `--formats windows` for a Windows executable, or `--formats json` for a plan-only request. Without a filter the job produces MP4, WAV, a Linux player and a Windows x64 player. Set width, height and fps when requested.
+2. Choose a fresh job name, for example `orbit-v1`. Compose the full project using the specification below and write it as JSON outside the repository, then build the deliverable with `python -m dreamer.document pack scene.json projects/orbit-v1.dreamer`. Use a new version for revisions. Preserve the user's original files. Use the spec route for free-form requests. The direct --prompt option recognizes only keywords.
+3. Run `docker compose run --build --rm -T render --spec /projects/orbit-v1.dreamer --name orbit-v1`. Append `--formats mp4 wav` for media only, `--formats windows` for a Windows executable, or `--formats json` to save just the project. Without a filter the job produces MP4, WAV, a Linux player and a Windows x64 player. Set width, height and fps when requested.
 4. Check exit status and read `output/orbit-v1/manifest.json`. Confirm the requested files exist, then return their paths with the editable project and measured sizes. If the run failed, identify the error and retry with a new job name. A folder without a manifest may be incomplete. Never claim platform playback from a build check.
-5. For follow-up edits start from the delivered project.json or a user-saved Studio project. Keep unaffected scene stacks, score events and the seed. Return the revised project as a new version.
+5. For follow-up edits start from the delivered project.dreamer or a user-saved Studio project, unpacked with `python -m dreamer.document unpack`. Keep unaffected scene stacks, score events and the seed. Return the revised project as a new version.
 
 Use the local Python commands below when the user requests local execution. Do not copy secrets into project JSON or the Docker build context.
 
@@ -18,7 +18,7 @@ For a demo the user wants to keep and edit, deliver `demos/<name>.dreamer`. Read
 
 ## Project format
 
-Translate the user's creative brief into a UTF-8 JSON file using examples/example.json as a template. Write only data in this file. Use exactly these fields:
+Translate the user's creative brief into UTF-8 JSON, using an unpacked examples/example.dreamer as a template, and pack it into a .dreamer file. Write only data in this file. Use exactly these fields:
 
 - seconds: integer 1..600
 - bpm: integer 40..220, shared by synth and visual pulses
@@ -27,7 +27,7 @@ Translate the user's creative brief into a UTF-8 JSON file using examples/exampl
 - scenes: 1..64 entries in playback order. Each is a source string (tunnel, aurora, orbit) or an object as shown below. Each entry has equal duration and fades in and out. Repeats restart the fade. Prefer whole bars per scene (seconds × bpm / 240 / scene count).
 - score: editable soundtrack object (see below). Include it for new projects.
 
-Explain unsupported requests such as natural vocals, external tracks or custom objects. Use the closest available effects and mention substitutions. Use a fresh filename for each output. Validate with python dreamer.py --spec scene.json --plan and render with python dreamer.py --spec scene.json --output result.mp4. Default 1280×720 at 30 fps. Use even dimensions and integer fps. Check both streams using ffprobe -v error -show_streams result.mp4. Return the plan and the video.
+Explain unsupported requests such as natural vocals, external tracks or custom objects. Use the closest available effects and mention substitutions. Use a fresh filename for each output. Validate with python dreamer.py --spec scene.dreamer --plan and render with python dreamer.py --spec scene.dreamer --output result.mp4. Default 1280×720 at 30 fps. Use even dimensions and integer fps. Check both streams using ffprobe -v error -show_streams result.mp4. Return the plan and the video.
 
 ## Studio interoperability
 
@@ -40,7 +40,7 @@ Use operator stacks for per-scene changes. For example, a mirrored tunnel with s
 ]
 ```
 
-Each stack accepts 0..12 operators in processing order. Choose mirror, echo (horizontal offset blend), invert or scanlines. Amount is an integer percentage from 0 to 100. When editing a saved project, preserve unrelated parameters and the seed. Return a new JSON file so the user can continue with Open JSON in Studio. For a plan-only request, validate and return the JSON without rendering.
+Each stack accepts 0..12 operators in processing order. Choose mirror, echo (horizontal offset blend), invert or scanlines. Amount is an integer percentage from 0 to 100. When editing a saved project, preserve unrelated parameters and the seed. Deliver a new .dreamer file so the user can continue in Studio. For a plan-only request, validate and deliver it without rendering.
 
 ## Compose a complete soundtrack
 
@@ -60,24 +60,24 @@ Use the same tempo for picture and sound. Write original English lyrics when voc
 
 All levels are integers 0–100. Chords are repeating bass root offsets every four beats. Melody offsets repeat every half beat relative to the current bass plus two octaves. Both lists accept 1–64 integer semitone offsets from -24 to 24. The bass starts at MIDI 33 + seed modulo 5. For a predictable A root use a seed divisible by five.
 
-Use at most 256 events. Beat is zero-based (0–2200), beats is duration (0.125–16), both can be fractional. Keep beat + beats within seconds × bpm / 60. Note is integer MIDI 36–84, ignored for say. Text must be printable English ASCII, 1–120 characters. Say clips at the event end. Sing stretches speech to the note with a robotic vocoder. Events may overlap for harmonies. Always keep the editable JSON alongside the render.
+Use at most 256 events. Beat is zero-based (0–2200), beats is duration (0.125–16), both can be fractional. Keep beat + beats within seconds × bpm / 60. Note is integer MIDI 36–84, ignored for say. Text must be printable English ASCII, 1–120 characters. Say clips at the event end. Sing stretches speech to the note with a robotic vocoder. Events may overlap for harmonies. Always deliver the .dreamer file alongside the render.
 
 ### Casting and harmony
 
-For both say and sing, set optional voice to "male" (RMS), "female" (SLT, default) or a register below and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use examples/ensemble.json as a worked example. Preserve each part for later edits.
+For both say and sing, set optional voice to "male" (RMS), "female" (SLT, default) or a register below and level to an integer 0–100 (default 100). A duet or choir is a set of independent events sharing beats. Never use "choir" or "duet" as a voice ID. For a duet start near level 70 each, for four parts near 50. Write individual chord tones and voice leading appropriate to the music. For call and response stagger the beats. Two models supply the timbres. Use examples/ensemble.dreamer as a worked example. Preserve each part for later edits.
 
 Use one row per part. Choose soprano (60–84), mezzo (57–79), alto (53–74), contralto (52–72), countertenor (55–76), tenor (48–69), baritone (43–64) or bass (36–60). SATB uses soprano, alto, tenor, bass. Respect a requested subset. For a full choir use all eight profiles. Set optional event nuance to natural, piano, forte, crescendo, diminuendo, staccato, legato or straight. Use level changes for longer dynamics. These are digital timbres derived from two sources.
 
-Set optional score.style to original, baroque, classical, rock or ambient. Write the actual levels, chords, melody and notes to match the request. Style controls phrasing, explicit patterns control accompaniment. Prefer detached arpeggios for baroque, soft broken chords for classical, accented drums and fifths for rock and slow spacious patterns for ambient. See docs/choir.md and examples/choir.json.
+Set optional score.style to original, baroque, classical, rock or ambient. Write the actual levels, chords, melody and notes to match the request. Style controls phrasing, explicit patterns control accompaniment. Prefer detached arpeggios for baroque, soft broken chords for classical, accented drums and fifths for rock and slow spacious patterns for ambient. See docs/choir.md and examples/choir.dreamer.
 
 ### Instrument tracks
 
-Read docs/instruments.md for the full catalogue and substitute list. For individual instruments add score.bank ("synth" default or "soundfont") and score.tracks. Each track has exactly instrument (catalogue ID), level (integer 0–100), pan (integer -100 to 100), notes (list of [beat, beats, midi, velocity]). Beat 0–2200, duration 0.03125–64 beats, MIDI integer 0–127, velocity integer 1–127. Limit 32 tracks and 4096 notes total. Overlap different pitches for chords. Set levels.drums, bass and lead to zero if replacing the original backing. Use examples/orchestra-synth.json as a reference. Keep all vocals and tracks editable.
+Read docs/instruments.md for the full catalogue and substitute list. For individual instruments add score.bank ("synth" default or "soundfont") and score.tracks. Each track has exactly instrument (catalogue ID), level (integer 0–100), pan (integer -100 to 100), notes (list of [beat, beats, midi, velocity]). Beat 0–2200, duration 0.03125–64 beats, MIDI integer 0–127, velocity integer 1–127. Limit 32 tracks and 4096 notes total. Overlap different pitches for chords. Set levels.drums, bass and lead to zero if replacing the original backing. Use examples/orchestra-synth.dreamer as a reference. Keep all vocals and tracks editable.
 
 Available IDs include violin, viola, cello, double_bass, harp, strings, grand_piano, flute, oboe, clarinet, bassoon, trumpet, trombone, french_horn, tuba, timpani, snare, kick, closed_hat, electric_bass, synth_bass, clean_guitar, distortion_guitar, warm_pad, sitar, koto, shakuhachi and kalimba. Report approximations for instruments outside GM. Choose synth for minimal binaries. SoundFont playback needs a local bank at render time and adds compressed samples to executables.
 
 ## Native delivery
 
-For a requested executable keep the editable JSON and run python -m dreamer.native scene.json demo.exe --target windows for Windows x64 or python -m dreamer.native scene.json demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
+For a requested executable deliver the .dreamer file and run python -m dreamer.native scene.dreamer demo.exe --target windows for Windows x64 or python -m dreamer.native scene.dreamer demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
 
 For local Python renders only, requests for Piper can set score.vocal_engine to "piper-world" after configuring the optional dependencies and voice files in docs/choir.md. Otherwise omit this field.

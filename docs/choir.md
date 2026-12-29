@@ -2,7 +2,7 @@
 
 ![Dreamer vocal sequencer showing eight independently editable parts](images/choir.png)
 
-Open [choir.json](../examples/choir.json) in Studio or use the keyword composer.
+Open [choir.dreamer](../examples/choir.dreamer) in Studio or use the keyword composer.
 
 ```text
 12 seconds baroque crescendo satb "Hear the light"
