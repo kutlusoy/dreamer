@@ -7,7 +7,7 @@ import numpy as np
 
 from dreamer import cpp
 
-SHAPES = ["sphere", "box", "cylinder", "torus", "plane"]
+SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb"]
 PATTERNS = ["none", "checker", "noise", "stripes", "windows"]
 QUALITY = dict(draft=dict(samples=8, denoise=1), standard=dict(samples=32, denoise=.6),
                photo=dict(samples=256, denoise=0))
@@ -35,6 +35,13 @@ _PLACEMENT = dict(
 PARAMS = {
     "shape": {
         "sphere": _PLACEMENT, "box": _PLACEMENT, "cylinder": _PLACEMENT, "plane": _PLACEMENT,
+        "limb": dict(
+            start=_vector([0, 0, 0], -1000, 1000, "First joint."),
+            end=_vector([0, 1, 0], -1000, 1000, "Second joint."),
+            radius=_number(.3, .002, 100, "Thickness at the first joint."),
+            radius_end=_number(.2, .002, 100, "Thickness at the second joint."),
+            blend=_number(.05, 0, 10, "How softly it melts into the other limbs of its body."),
+            body=_whole(0, 0, 999, "Limbs with the same number form one skin.")),
         "torus": dict(_PLACEMENT, tube=_number(.25, .002, 1, "Tube radius relative to the ring.")),
     },
     "material": dict(
@@ -49,7 +56,7 @@ PARAMS = {
         emission=_number(0, 0, 100, "Light given off. Emissive spheres light the scene best. "
                                     "With pattern windows it lights the panes in color2."),
         wet=_number(0, 0, 1, "Puddles and a darker surface, for streets."),
-        steady=_whole(0, 0, 1, "1 keeps the shape sharp under motion blur.")),
+        steady=_whole(0, 0, 1, "1 keeps the shape sharp under motion blur and gives it four times the samples.")),
     "move": dict(
         offset=_vector([0, 0, 0], -1000, 1000, "Translation."),
         rotation=_vector([0, 0, 0], -36000, 36000, "Degrees around the world origin."),
@@ -186,7 +193,10 @@ def _rotation(degrees):
 def placements(item, time):
     """All copies of one shape as (matrix, position) pairs."""
     p = _resolve(item["params"], PARAMS["shape"][item["shape"]], time)
-    result = [(_rotation(p["rotation"]) @ np.diag(p["size"]), np.array(p["position"], float))]
+    if item["shape"] == "limb":
+        result = [(np.eye(3), np.zeros(3))]
+    else:
+        result = [(_rotation(p["rotation"]) @ np.diag(p["size"]), np.array(p["position"], float))]
     for step in item["steps"]:
         s = _resolve(step["params"], PARAMS[step["type"]], time)
         offset = np.array(s["offset"], float)
@@ -221,8 +231,18 @@ def scene_text(world, time, width, height, seed):
     for item in world["objects"]:
         m = _resolve(item["material"], PARAMS["material"], time)
         tube = value_at(item["params"].get("tube", .25), time)
+        limb = item["shape"] == "limb"
+        if limb:
+            bone = _resolve(item["params"], PARAMS["shape"]["limb"], time)
         for matrix, position in placements(item, time):
-            rows.append([SHAPES.index(item["shape"]), tube, *matrix.T.flat, *position,
+            if limb:
+                grow = abs(np.linalg.det(matrix))**(1/3)
+                frame_values = [*(matrix @ bone["start"] + position), *(matrix @ bone["end"] + position),
+                                bone["radius"]*grow, bone["radius_end"]*grow, bone["blend"]*grow,
+                                bone["body"], 0, 0]
+            else:
+                frame_values = [*matrix.T.flat, *position]
+            rows.append([SHAPES.index(item["shape"]), tube, *frame_values,
                          *m["color"], *m["color2"], m["roughness"], m["metallic"], m["glass"],
                          m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"], m["wet"], m["steady"]])
     lines = [" ".join(map(str, values)), str(len(rows))]

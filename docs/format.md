@@ -49,6 +49,10 @@ Numbers and vectors marked `animatable` accept keys in place of a value. Times a
 
 The [samples](../samples/README.md) are complete examples. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--quality draft` first. 3D scenes export to video only, not to native players.
 
+## Figures
+
+`limb` blocks build characters and creatures. Each is a tapered bone from `start` to `end`. All limbs with the same `body` number melt into one smooth skin, `blend` sets how softly. Every limb keeps its own material, so one skin can carry skin, cloth and shoes. Animate the joints with keys. The runner in [Switchback Neon](../samples/switchback-neon/build.py) is built this way.
+
 ## Quality levels
 
 `frame` and `render` take `--quality` to override what the render blocks say. `--samples` sets the paths per pixel directly.

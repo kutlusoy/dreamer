@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -42,7 +43,7 @@ struct Random {
     }
 };
 
-enum Shape { SPHERE, BOX, CYLINDER, TORUS, PLANE };
+enum Shape { SPHERE, BOX, CYLINDER, TORUS, PLANE, LIMB, BODY };
 
 // A unit primitive placed by the columns a, b, c and the position p.
 struct Object {
@@ -51,6 +52,7 @@ struct Object {
     bool lamp = false;
     V a, b, c, p, color, color2;
     V ia, ib, ic, lo, hi;
+    std::vector<int> parts;
     V local(V d) const { return {dot(ia, d), dot(ib, d), dot(ic, d)}; }
     V normal(V n) const { return unit(ia*n.x + ib*n.y + ic*n.z); }
 };
@@ -60,8 +62,13 @@ std::vector<int> order, planes, lamps;
 struct Node { V lo, hi; int left, first, count; };
 std::vector<Node> nodes;
 
-struct Hit { float t = FAR; int id = -1; V n; };
+struct Hit { float t = FAR; int id = -1; V n; int part = -1; };
 struct Guide { V albedo{1, 1, 1}, normal; float depth = 1e4f; bool done = false; float first = 1e4f; bool steady = false; };
+
+float torus(V p, float tube) {
+    float ring = std::hypot(p.x, p.z) - 1;
+    return std::hypot(ring, p.y) - tube;
+}
 
 // Entry distance into a box, or FAR if the ray misses it.
 float slab(const V& lo, const V& hi, const V& o, const V& inv, float limit) {
@@ -70,13 +77,61 @@ float slab(const V& lo, const V& hi, const V& o, const V& inv, float limit) {
     return enter <= std::min({far.x, far.y, far.z, limit}) ? enter : FAR;
 }
 
-float torus(V p, float tube) {
-    float ring = std::hypot(p.x, p.z) - 1;
-    return std::hypot(ring, p.y) - tube;
+std::vector<Object> limbs;
+
+float capsule(const Object& s, V p) {
+    V pa = p-s.a, ba = s.b-s.a;
+    float h = std::min(1.f, std::max(0.f, dot(pa, ba)/std::max(dot(ba, ba), 1e-12f)));
+    V q = pa - ba*h;
+    return std::sqrt(dot(q, q)) - (s.c.x + (s.c.y-s.c.x)*h);
+}
+
+// Smooth union of all limbs of one body, optionally reporting the nearest one.
+float skin(const std::vector<int>& parts, V p, int* nearest = nullptr) {
+    float total = FAR, best = FAR;
+    for (int i : parts) {
+        const Object& s = limbs[i];
+        float d = capsule(s, p), k = std::max(s.c.z, 1e-4f);
+        if (d < best) { best = d; if (nearest) *nearest = i; }
+        float h = std::max(k - std::fabs(total-d), 0.f)/k;
+        total = std::min(total, d) - h*h*k*0.25f;
+    }
+    return total;
+}
+
+void march(int id, V o, V d, Hit& hit) {
+    const Object& s = objects[id];
+    V inv{1/d.x, 1/d.y, 1/d.z};
+    V a = (s.lo-o)*inv, b = (s.hi-o)*inv, near = lower(a, b), far = upper(a, b);
+    float x = std::max({near.x, near.y, near.z, 1e-3f}), end = std::min({far.x, far.y, far.z, hit.t});
+    if (x >= end) return;
+    // Only limbs whose bounds the ray touches take part.
+    static thread_local std::vector<int> close;
+    close.clear();
+    for (int i : s.parts)
+        if (slab(limbs[i].lo, limbs[i].hi, o, inv, hit.t) < FAR) close.push_back(i);
+    if (close.empty()) return;
+    float side = skin(close, o + d*x) < 0 ? -1.f : 1.f;
+    for (int step = 0; step < 128 && x < end; step++) {
+        V p = o + d*x;
+        float distance = side*skin(close, p);
+        if (distance < 2e-4f) {
+            int part = -1;
+            skin(close, p, &part);
+            const float e = 5e-4f;
+            V n;
+            for (V k : {V{1, -1, -1}, V{-1, -1, 1}, V{-1, 1, -1}, V{1, 1, 1}})
+                n = n + k*skin(close, p + k*e);
+            hit = {x, id, unit(n), part};
+            return;
+        }
+        x += distance*0.9f;
+    }
 }
 
 void intersect(int id, V o, V d, Hit& hit) {
     const Object& s = objects[id];
+    if (s.shape == BODY) return march(id, o, d, hit);
     V a = s.local(o-s.p), b = s.local(d), n;
     float t = -1;
     auto take = [&](float root) { if (root > 1e-4f && (t < 0 || root < t)) { t = root; return true; } return false; };
@@ -284,7 +339,7 @@ V radiance(V o, V d, int bounces, Random& rng, Guide& guide) {
             }
             break;
         }
-        Object s = objects[hit.id];
+        Object s = hit.part >= 0 ? limbs[hit.part] : objects[hit.id];
         V p = o + d*hit.t, base = albedo(s, p);
         bool mirror = s.glass > 0.5f || (s.metal > 0.5f && s.rough < 0.08f);
         if (depth == 0) {
@@ -560,11 +615,20 @@ int main() {
     if (!std::cin || width < 1 || height < 1 || samples < 1 || count < 0) return 1;
     sun = unit(sun);
     sun_cos = std::cos(sun_size*PI/360);
-    objects.resize(count);
+    objects.reserve(2*count);
+    std::map<int, std::vector<int>> bodies;
     for (int i = 0; i < count; i++) {
-        Object& s = objects[i];
+        Object s{};
         std::cin >> s.shape >> s.tube >> s.a >> s.b >> s.c >> s.p >> s.color >> s.color2
                  >> s.rough >> s.metal >> s.glass >> s.ior >> s.emit >> s.pattern >> s.scale >> s.wet >> s.steady;
+        if (std::cin && s.shape == LIMB) {
+            float radius = std::max(s.c.x, s.c.y) + s.c.z*0.25f;
+            s.lo = lower(s.a, s.b) - V{radius, radius, radius};
+            s.hi = upper(s.a, s.b) + V{radius, radius, radius};
+            bodies[int(s.p.x)].push_back(int(limbs.size()));
+            limbs.push_back(s);
+            continue;
+        }
         float det = dot(s.a, cross(s.b, s.c));
         if (!std::cin || std::fabs(det) < 1e-12f) return 1;
         s.ia = cross(s.b, s.c)*(1/det);
@@ -577,9 +641,24 @@ int main() {
                 std::fabs(s.a.z)*extent.x + std::fabs(s.b.z)*extent.y + std::fabs(s.c.z)*extent.z};
         s.lo = s.p-reach;
         s.hi = s.p+reach;
-        if (s.shape == PLANE) planes.push_back(i);
-        else order.push_back(i);
-        if (s.emit > 0 && s.shape == SPHERE && s.pattern != 4) lamps.push_back(i);
+        int index = int(objects.size());
+        objects.push_back(s);
+        if (s.shape == PLANE) planes.push_back(index);
+        else order.push_back(index);
+        if (s.emit > 0 && s.shape == SPHERE && s.pattern != 4) lamps.push_back(index);
+    }
+    for (auto& entry : bodies) {
+        Object group{};
+        group.shape = BODY;
+        group.lo = {FAR, FAR, FAR};
+        group.hi = {-FAR, -FAR, -FAR};
+        group.parts = entry.second;
+        for (int i : group.parts) {
+            group.lo = lower(group.lo, limbs[i].lo);
+            group.hi = upper(group.hi, limbs[i].hi);
+        }
+        order.push_back(int(objects.size()));
+        objects.push_back(group);
     }
     // Only the lamps nearest to the target are sampled directly.
     auto distance = [&](int i) { V to = objects[i].p - target; return dot(to, to); };
@@ -604,7 +683,8 @@ int main() {
             Random rng{seed*0x9e3779b97f4a7c15ULL + i + 1};
             rng.next();
             V sum;
-            for (int k = 0; k < samples; k++) {
+            int wanted = samples;
+            for (int k = 0; k < wanted; k++) {
                 float u = (2*(x+rng.next()) - width)/height*span;
                 float v = (height - 2*(y+rng.next()))/height*span;
                 V origin = eye, dir = unit(forward + right*u + up*v);
@@ -616,9 +696,12 @@ int main() {
                 }
                 Guide guide;
                 sum = sum + radiance(origin, dir, bounces, rng, guide);
-                if (k == 0) guides[i] = guide;
+                if (k == 0) {
+                    guides[i] = guide;
+                    if (guide.steady) wanted = samples*4;
+                }
             }
-            color[i] = sum*(1.f/samples);
+            color[i] = sum*(1.f/wanted);
         }
     });
     if (clean > 0) denoise(color, guides, width, height, clean);

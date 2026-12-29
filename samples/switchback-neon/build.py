@@ -204,56 +204,122 @@ def keyed(values):
     return dict(keys=keys, loop=CYCLE, linear=True)
 
 
-def joint(name, size):
-    return "sphere", dict(position=keyed([p[name] for p in POSES]), size=size)
+def point(spec):
+    """A joint name, a blend of two joints or an offset from one, keyed over the stride."""
+    name, offset, other, share = spec if len(spec) == 4 else (*spec, None, 0)
+    values = []
+    for k, p in enumerate(POSES):
+        a = p[name]
+        if other:
+            a = [u + (v - u)*share for u, v in zip(a, p[other])]
+        values.append([u + v for u, v in zip(a, offset(k) if callable(offset) else offset)])
+    return keyed(values)
 
 
-def limb(a, b, radius):
-    parts = [aim(p[a], p[b]) for p in POSES]
-    half = sum(p[2] for p in parts)/len(parts)
-    return "cylinder", dict(position=keyed([p[0] for p in parts]), rotation=keyed([p[1] for p in parts]),
-                            size=[radius, round(half, 3), radius])
+def at(name, x=0, y=0, z=0):
+    return name, (x, y, z)
+
+
+def mid(a, b, share, x=0, y=0, z=0):
+    return a, (x, y, z), b, share
+
+
+def bone(start, end, radius, radius_end=None, blend=.03):
+    return "limb", dict(start=point(start), end=point(end), radius=radius,
+                        radius_end=radius if radius_end is None else radius_end, blend=blend, body=1)
+
+
+def sway(n):
+    """Ponytail links trail behind the head and swing with a delay."""
+    def offset(k):
+        phase = 2*math.pi*k/STEPS - .8*n
+        return (.028*math.sin(phase)*n/3, -.012 - .028*n + .016*n/3*math.sin(2*phase), -.1 - .062*n)
+    return "head", offset
 
 
 def runner():
-    """Body parts grouped by material, in the runner's own space."""
-    skin, top, pants, shoes, hair, stripe = ([] for _ in range(6))
-    top += [limb("hip", "chest", .14), joint("chest", [.19, .14, .12]), joint("hip", [.155, .1, .11])]
-    skin += [limb("chest", "head", .048), joint("head", [.1, .125, .112])]
-    hair += [joint("tail", [.085, .09, .12]),
-             ("sphere", dict(position=keyed([(0, p["head"][1] + .045, p["head"][2] - .015) for p in POSES]),
-                             size=[.112, .11, .12]))]
-    for n, (back, size) in enumerate(((.26, .065), (.37, .052), (.47, .038))):
-        hair.append(("sphere", dict(position=keyed(
-            [(.03*math.sin(2*math.pi*k/STEPS - n), p["head"][1] - .02 - .05*n
-              + .025*math.sin(4*math.pi*k/STEPS - n), p["head"][2] - back)
-             for k, p in enumerate(POSES)]), size=[size, size, size*1.5])))
-    for n in "lr":
-        pants += [limb(n+"top", n+"knee", .08), joint(n+"knee", [.066, .066, .066]),
-                  limb(n+"knee", n+"ankle", .053), joint(n+"top", [.09, .1, .1])]
-        shoes += [limb(n+"ankle", n+"toe", .06), joint(n+"toe", [.062, .05, .085]),
-                  joint(n+"ankle", [.055, .055, .065])]
-        top += [joint(n+"shoulder", [.075, .075, .075]), limb(n+"shoulder", n+"elbow", .052)]
-        skin += [joint(n+"elbow", [.042, .042, .042]), limb(n+"elbow", n+"wrist", .036),
-                 joint(n+"wrist", [.042, .05, .045])]
-        stripe.append(limb(n+"knee", n+"ankle", .0545))
-    bib = [("box", dict(position=keyed([(0, p["hip"][1] + .29, p["hip"][2] - .045) for p in POSES]),
-                        rotation=[23, 0, 0], size=[.11, .1, .008]))]
+    """One continuous skin of limbs grouped by material, in the runner's own space."""
+    skin, shirt, trim, pants, socks, shoes, soles, hair, tie, dark = ([] for _ in range(10))
 
-    def digit(x, y, w, h):
-        return "box", dict(position=keyed([(-x, p["hip"][1] + y, p["hip"][2] - .058 + (y - .29)*.43) for p in POSES]),
-                           rotation=[23, 0, 0], size=[w, h, .004])
+    # Torso and neck.
+    shirt += [bone(at("hip", y=.07), mid("hip", "chest", .5), .118, .128, .07),
+              bone(mid("hip", "chest", .5), at("chest", y=-.05), .128, .155, .07),
+              bone(at("lshoulder", x=.03, y=-.02), at("rshoulder", x=-.03, y=-.02), .07, .07, .08)]
+    shirt += [bone(at("chest", x=s*.075, y=-.07, z=.035), at("chest", x=s*.09, y=-.02, z=.02), .088, .08, .07)
+              for s in (-1, 1)]
+    trim += [bone(at("chest", y=.075, z=.035), at("chest", y=.095, z=.048), .064, .06, .008)]
+    pants += [bone(at("hip", y=-.015), at("hip", y=.055), .128, .12, .06)]
+    skin += [bone(at("chest", y=.06, z=.035), at("head", y=-.07, z=-.02), .052, .046, .03)]
 
-    number = [digit(-.045, .29, .011, .062), digit(-.06, .338, .014, .011),
-              digit(.04, .34, .042, .011), digit(.065, .31, .011, .035), digit(.045, .27, .011, .04),
-              digit(.03, .24, .011, .016)]
-    stripe[:] = [("cylinder", dict(s[1], size=[s[1]["size"][0], .05, s[1]["size"][2]])) for s in stripe]
-    return [(dict(color=[.75, .36, .24], roughness=.55), skin),
-            (dict(color=[.85, .04, .08], roughness=.45, emission=0), top),
-            (dict(color=[.02, .025, .06], roughness=.4), pants),
-            (dict(color=[.95, .9, .82], roughness=.3), shoes),
-            (dict(color=[.05, .025, .09], roughness=.35), hair),
-            (glow([.2, 1, .85], 2.5), stripe),
+    # Head with face, ears, hair and ponytail.
+    skin += [bone(at("head", y=-.01), at("head", y=.025, z=-.005), .093, .1, .03),
+             bone(at("head", y=-.055, z=.03), at("head", y=-.068, z=.055), .05, .03, .045),
+             bone(at("head", y=-.005, z=.095), at("head", y=-.022, z=.114), .012, .017, .012)]
+    skin += [bone(at("head", x=s*.098, y=.008, z=-.01), at("head", x=s*.102, y=-.022, z=-.004), .022, .017, .008)
+             for s in (-1, 1)]
+    dark += [bone(at("head", x=s*.034, y=.014, z=.094), at("head", x=s*.05, y=.014, z=.09), .011, .009, .002)
+             for s in (-1, 1)]
+    dark += [bone(at("head", x=-.022, y=-.048, z=.094), at("head", x=.022, y=-.048, z=.094), .007, .007, .002)]
+    hair += [bone(at("head", y=.052, z=-.012), at("head", y=.028, z=-.038), .106, .1, .02),
+             bone(at("head", y=.075, z=.035), at("head", x=.055, y=.066, z=.055), .042, .03, .02)]
+    hair += [bone(at("head", x=s*.075, y=.035, z=-.025), at("head", x=s*.062, y=-.04, z=-.06), .04, .032, .025)
+             for s in (-1, 1)]
+    tie += [bone(at("head", y=.02, z=-.105), at("head", y=.01, z=-.122), .037, .037, .006)]
+    for n in range(6):
+        hair.append(bone(sway(n), sway(n + 1), .05 - .007*n, .043 - .0075*n, .03))
+
+    for n, side in (("l", -1), ("r", 1)):
+        hip, knee, ankle, toe = n + "top", n + "knee", n + "ankle", n + "toe"
+        # Leg with shorts, calf and sock.
+        pants += [bone(at(hip), mid(hip, knee, .55), .092, .074, .045)]
+        skin += [bone(mid(hip, knee, .45), at(knee), .068, .05, .03),
+                 bone(at(knee), mid(knee, ankle, .32, z=-.022), .048, .058, .035),
+                 bone(mid(knee, ankle, .32, z=-.022), at(ankle), .058, .033, .045),
+                 bone(at(knee), at(ankle), .044, .031, .025)]
+        socks += [bone(mid(knee, ankle, .8), at(ankle), .044, .04, .012)]
+        trim += [bone(mid(knee, ankle, .79), mid(knee, ankle, .815), .048, .048, .004)]
+        # Running shoe with heel, toe cap, sole and laces.
+        shoes += [bone(at(ankle, y=-.022, z=-.022), at(ankle, y=-.04, z=.05), .052, .05, .03),
+                  bone(at(ankle, y=-.04, z=.05), at(toe, y=.004, z=.04), .05, .037, .03)]
+        soles += [bone(at(ankle, y=-.068, z=-.035), at(toe, y=-.022, z=.045), .033, .03, .008)]
+        dark += [bone(at(ankle, y=.012, z=.03 + .024*m), at(toe, x=side*.028, y=.052 - .006*m, z=-.035 + .024*m),
+                      .006, .006, .002) for m in range(3)]
+
+        shoulder, elbow, wrist = n + "shoulder", n + "elbow", n + "wrist"
+        # Arm with sleeve, forearm and a hand with fingers.
+        shirt += [bone(at(shoulder, x=-side*.01), mid(shoulder, elbow, .55), .068, .048, .045)]
+        trim += [bone(mid(shoulder, elbow, .5), mid(shoulder, elbow, .57), .051, .049, .004)]
+        skin += [bone(mid(shoulder, elbow, .45), at(elbow), .044, .035, .02),
+                 bone(at(elbow), mid(elbow, wrist, .35), .035, .042, .025),
+                 bone(mid(elbow, wrist, .35), at(wrist), .042, .024, .03),
+                 bone(at(wrist), at(wrist, y=.014, z=.05), .024, .031, .02)]
+        tie += [bone(mid(elbow, wrist, .86), mid(elbow, wrist, .92), .031, .031, .003)]
+        for m in range(4):
+            x = side*(-.026 + .017*m)
+            skin += [bone(at(wrist, x=x, y=.016, z=.055), at(wrist, x=x, y=.006, z=.088), .0105, .0095, .006),
+                     bone(at(wrist, x=x, y=.006, z=.088), at(wrist, x=x, y=-.014, z=.096), .0095, .008, .004)]
+        skin += [bone(at(wrist, x=-side*.02, y=.005, z=.02), at(wrist, x=-side*.042, y=.012, z=.062), .016, .01, .014)]
+
+    # Number plate on the back with the digits 17.
+    def plate(x, y, w, h, depth, z):
+        return "box", dict(position=keyed([(p["hip"][0] - x, p["hip"][1] + y, p["hip"][2] + z + (y - .29)*.45)
+                                           for p in POSES]), rotation=[24, 0, 0], size=[w, h, depth])
+
+    bib = [plate(0, .29, .1, .088, .006, -.04)]
+    number = [plate(-.045, .29, .01, .056, .004, -.048), plate(-.059, .332, .013, .01, .004, -.048),
+              plate(.038, .336, .038, .01, .004, -.048), plate(.06, .309, .01, .032, .004, -.048),
+              plate(.042, .27, .01, .036, .004, -.048), plate(.028, .242, .01, .016, .004, -.048)]
+
+    return [(dict(color=[.72, .37, .25], roughness=.5), skin),
+            (dict(color=[.8, .035, .075], roughness=.55), shirt),
+            (dict(color=[.9, .88, .84], roughness=.5), trim),
+            (dict(color=[.025, .03, .075], roughness=.45), pants),
+            (dict(color=[.85, .85, .88], roughness=.7), socks),
+            (dict(color=[.85, .08, .06], roughness=.25), shoes),
+            (dict(color=[.93, .9, .82], roughness=.4), soles),
+            (dict(color=[.07, .025, .1], roughness=.3, metallic=.25), hair),
+            (glow([.2, 1, .85], 2), tie),
+            (dict(color=[.012, .01, .016], roughness=.35), dark),
             (dict(color=[.92, .92, .9], roughness=.6), bib),
             (dict(color=[.02, .02, .05], roughness=.6), number)]
 

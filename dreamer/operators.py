@@ -23,6 +23,7 @@ _SHAPES = {
     "cylinder": "Closed cylinder along y.",
     "torus": "Ring lying in the xz plane.",
     "plane": "Endless floor. Only position and rotation matter.",
+    "limb": "Tapered bone between two joints. Limbs of one body melt into a continuous skin.",
 }
 
 
