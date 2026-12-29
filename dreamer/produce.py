@@ -27,11 +27,16 @@ def inspect_video(path, seconds, width, height, fps):
         raise ValueError("Unexpected video or audio stream metadata")
 
 
-def produce(project, root, name, formats, width=1280, height=720, fps=30, workers=None):
+def produce(project, root, name, formats=None, width=1280, height=720, fps=30, workers=None):
     grid = project if isinstance(project, dict) and "blocks" in project else None
     if grid is not None:
         project = wz3grid.compile_page(grid)
     dreamer.validate(project)
+    native_only = {"linux", "windows"}
+    if formats is None:
+        formats = ["mp4", "wav"] + ([] if dreamer.uses_films(project) else sorted(native_only))
+    elif dreamer.uses_films(project) and native_only & set(formats):
+        raise ValueError("Film scenes render to video only, not to native players")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
         raise ValueError("Use a short job name with letters, digits, hyphens or underscores")
     if not set(formats) <= {"mp4", "wav", "linux", "windows", "json"}:
@@ -74,7 +79,7 @@ if __name__ == "__main__":
     source.add_argument("--prompt", help="Offline keyword prompt")
     parser.add_argument("--name", required=True, help="New job directory under /output")
     parser.add_argument("--formats", nargs="+", choices=["json","mp4","wav","linux","windows"],
-                        default=["mp4", "wav", "linux", "windows"])
+                        help="Default is every format the project supports")
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--fps", type=int, default=30)

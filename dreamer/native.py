@@ -19,6 +19,8 @@ def numbers(values):
 
 def header(d):
     dreamer.validate(d)
+    if dreamer.uses_films(d):
+        raise ValueError("Film scenes render to video only, not to native players")
     m = d.get("score", score.default())
     lines = [f'#define SECONDS {d["seconds"]}', f'#define BPM {d["bpm"]}',
              f'#define SEED {d["seed"]}u',

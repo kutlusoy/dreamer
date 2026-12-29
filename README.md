@@ -54,4 +54,18 @@ Find the editable project and exports under `output/first-song/`. The image incl
 
 Try the [operator grid](modernization/README.md) with [grid.json](examples/grid.json) or explore the [four-part choir](examples/ensemble.json).
 
+## Film scenes
+
+Besides `tunnel`, `aurora` and `orbit`, a project can use `duel` (hangar fight), `chase` (night run through the city) and `flyby` (spacecraft and planet). Try [films.json](examples/films.json).
+
+```sh
+python dreamer.py --spec examples/films.json --output films.mp4
+```
+
+They need g++ (GCC) outside Docker. A film starts with its scene, runs at its own speed and loops after 24, 120 or 12 seconds. Palette, BPM and seed do not change its picture, and the soundtrack still comes from the project score. Film scenes export to video only, not to native players.
+
+## License
+
+Dreamer is released under the [BSD 2-Clause License](LICENSE). The adapted Werkkzeug3 code keeps its [own notice](modernization/wz3/LICENSE.txt). FFmpeg, SoundFont banks, voice models and other external dependencies have their own terms. Check them before distributing renders or executables.
+
 Local projects and output files are ignored by Git. Coding agents should read [AGENTS.md](AGENTS.md) before generating a project.

@@ -1,4 +1,18 @@
-#include<bits/stdc++.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <initializer_list>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 using namespace std;
 const int W=960,H=540,N=W*H;
 struct V{
@@ -206,6 +220,9 @@ void frame(int f){
  fwrite(rgb,1,sizeof rgb,stdout);
 }
 int main(int argc,char**argv){
+#ifdef _WIN32
+ _setmode(1,_O_BINARY);
+#endif
  ship();ocean.read("ocean.ppm");
 #ifdef NIGHT_SKY
  space.read("night.ppm");

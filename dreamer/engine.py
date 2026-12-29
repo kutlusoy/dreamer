@@ -11,10 +11,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from dreamer import score, instruments
+from dreamer import score, instruments, films
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
-           "orbit": "orbit|planet|eclipse|finsternis"}
+           "orbit": "orbit|planet|eclipse|finsternis",
+           "duel": "duel|duell|lightsaber|lichtschwert",
+           "chase": "chase|verfolgung|parkour",
+           "flyby": "flyby|spaceship|raumschiff"}
 COLORS = {"neon": [[16, 185, 255], [255, 36, 149]],
           "fire": [[255, 49, 12], [255, 197, 50]],
           "ice": [[50, 93, 255], [62, 255, 202]]}
@@ -26,7 +29,7 @@ def plan(prompt):
             for m in re.finditer(pattern, p)]
     tempo = re.search(r'(\d+)\s*bpm', p)
     duration = re.search(r'(\d+)\s*(?:s\b|sek|sec)', p)
-    scenes = [name for _, name in sorted(hits)] or list(EFFECTS)
+    scenes = [name for _, name in sorted(hits)] or ["tunnel", "aurora", "orbit"]
     ops = [{"type": m[0], "amount": OPERATORS[m[0]]}
            for m in re.finditer(r"\b(?:" + "|".join(OPERATORS) + r")\b", p)]
     if ops:
@@ -73,6 +76,10 @@ def validate(d):
                     or op["type"] not in list(OPERATORS)
                     or type(op["amount"]) != int or not 0 <= op["amount"] <= 100):
                 raise ValueError("Invalid operator or amount (0–100)")
+
+
+def uses_films(d):
+    return any(stack(s)["source"] in films.FILMS for s in d["scenes"])
 
 
 def apply_ops(image, ops):
@@ -135,6 +142,14 @@ def frame(d, w, h, t):
     pos = t/d["seconds"]*len(d["scenes"])
     node = stack(d["scenes"][int(pos)])
     scene = node["source"]
+    if scene in films.FILMS:
+        slot = d["seconds"]/len(d["scenes"])
+        local = (pos - int(pos))*slot
+        output = films.frame(scene, local, w, h)
+        gain = min(1, local*2, (slot - local)*2)
+        if gain < 1:
+            output = (output*np.float32(max(0, gain))).astype("uint8")
+        return apply_ops(output, node["ops"]).tobytes()
     a = .35*t + d["seed"]%100
     c, e = np.array(COLORS[d["palette"]], dtype="f")
     output = np.empty((h,w,3), dtype="uint8")

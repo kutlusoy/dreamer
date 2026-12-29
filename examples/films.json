@@ -1,0 +1,13 @@
+{
+  "seconds": 18,
+  "bpm": 144,
+  "seed": 20,
+  "palette": "neon",
+  "scenes": ["flyby", "chase", "duel"],
+  "score": {
+    "levels": {"drums": 70, "bass": 80, "lead": 35, "voice": 0},
+    "chords": [0, -4, -2, -5],
+    "melody": [0, 7, 12, 15, 19, 12, 7, 10],
+    "events": []
+  }
+}

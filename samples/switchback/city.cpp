@@ -1,4 +1,18 @@
-#include <bits/stdc++.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <initializer_list>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 using namespace std;
 constexpr int W=768,H=432,N=W*H;
 using C=int;
@@ -300,6 +314,9 @@ void frame(int index){
  fwrite(rgb,1,sizeof rgb,stdout);
 }
 int main(int argc,char** argv){
+#ifdef _WIN32
+ _setmode(1,_O_BINARY);
+#endif
  route();if(argc>1)for(int j=1;j<argc;j++)frame(atoi(argv[j]));
  else for(int i=0;i<2880;i++)frame(i);
 }

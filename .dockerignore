@@ -15,3 +15,17 @@ modernization/*
 !modernization/wz3/
 !modernization/wz3/connect.cpp
 !modernization/wz3/LICENSE.txt
+!LICENSE
+!samples/
+samples/**
+!samples/crossfire/
+!samples/crossfire/*.cpp
+!samples/crossfire/*.h
+!samples/crossfire/cues.inc
+!samples/switchback/
+!samples/switchback/*.cpp
+!samples/switchback/*.h
+!samples/meridian/
+!samples/meridian/ray/
+!samples/meridian/ray/*.cpp
+!samples/meridian/ray/*.h

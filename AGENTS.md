@@ -22,10 +22,14 @@ Translate the user's creative brief into a UTF-8 JSON file using examples/exampl
 - bpm: integer 40..220, shared by synth and visual pulses
 - seed: integer 0..4294967295, controls synth tuning, noise and visual phase
 - palette: neon (blue/pink), ice (blue/mint) or fire (red/gold)
-- scenes: 1..64 entries in playback order. Each is a source string (tunnel, aurora, orbit) or an object as shown below. Each entry has equal duration and fades in and out. Repeats restart the fade. Prefer whole bars per scene (seconds × bpm / 240 / scene count).
+- scenes: 1..64 entries in playback order. Each is a source string (tunnel, aurora, orbit, duel, chase, flyby) or an object as shown below. Each entry has equal duration and fades in and out. Repeats restart the fade. Prefer whole bars per scene (seconds × bpm / 240 / scene count).
 - score: editable soundtrack object (see below). Include it for new projects.
 
 Explain unsupported requests such as natural vocals, external tracks or custom objects. Use the closest available effects and mention substitutions. Use a fresh filename for each output. Validate with python dreamer.py --spec scene.json --plan and render with python dreamer.py --spec scene.json --output result.mp4. Default 1280×720 at 30 fps. Use even dimensions and integer fps. Check both streams using ffprobe -v error -show_streams result.mp4. Return the plan and the video.
+
+### Film scenes
+
+duel, chase and flyby are prebuilt C++ films (hangar fight, city run, spacecraft near a planet). Their picture ignores palette, bpm and seed. Each starts with its scene, plays at its own speed and loops after 24, 120 or 12 seconds. They cannot be exported as native players, so request mp4, wav or json. Rendering outside Docker needs g++. See examples/films.json.
 
 ## Studio interoperability
 
