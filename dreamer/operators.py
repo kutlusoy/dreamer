@@ -8,9 +8,6 @@ _SOURCES = {
     "tunnel": "Flight through a pulsing tunnel in the project palette.",
     "aurora": "Layered waves of light in the project palette.",
     "orbit": "Planet with corona and ring in the project palette.",
-    "duel": "Prebuilt film of a hangar fight. Loops after 24 seconds.",
-    "chase": "Prebuilt film of a night run through a city. Loops after 120 seconds.",
-    "flyby": "Prebuilt film of a spacecraft passing a planet. Loops after 12 seconds.",
 }
 _EFFECTS = {
     "mirror": "Reflect the left half onto the right half.",

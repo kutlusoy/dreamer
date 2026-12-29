@@ -1,14 +1,18 @@
 """Path traced 3D scenes: parameters, animation and the call into native/tracer.cpp."""
+import bisect
 import math
 import subprocess
 
 import numpy as np
 
-from dreamer import films
+from dreamer import cpp
 
 SHAPES = ["sphere", "box", "cylinder", "torus", "plane"]
-PATTERNS = ["none", "checker", "noise", "stripes"]
+PATTERNS = ["none", "checker", "noise", "stripes", "windows"]
+QUALITY = dict(draft=dict(samples=8, denoise=1), standard=dict(samples=32, denoise=.6),
+               photo=dict(samples=256, denoise=0))
 MAX_OBJECTS = 5000
+MAX_KEYS = 4096
 
 
 def _number(default, low, high, text):
@@ -31,7 +35,7 @@ _PLACEMENT = dict(
 PARAMS = {
     "shape": {
         "sphere": _PLACEMENT, "box": _PLACEMENT, "cylinder": _PLACEMENT, "plane": _PLACEMENT,
-        "torus": dict(_PLACEMENT, tube=_number(.25, .01, 1, "Tube radius relative to the ring.")),
+        "torus": dict(_PLACEMENT, tube=_number(.25, .002, 1, "Tube radius relative to the ring.")),
     },
     "material": dict(
         color=_vector([.8, .8, .8], 0, 1, "Base color as red, green, blue."),
@@ -42,7 +46,10 @@ PARAMS = {
         metallic=_number(0, 0, 1, "1 for metals."),
         glass=_number(0, 0, 1, "1 for clear material."),
         ior=_number(1.45, 1, 2.5, "Index of refraction."),
-        emission=_number(0, 0, 100, "Light given off. Emissive spheres light the scene best.")),
+        emission=_number(0, 0, 100, "Light given off. Emissive spheres light the scene best. "
+                                    "With pattern windows it lights the panes in color2."),
+        wet=_number(0, 0, 1, "Puddles and a darker surface, for streets."),
+        steady=_whole(0, 0, 1, "1 keeps the shape sharp under motion blur.")),
     "move": dict(
         offset=_vector([0, 0, 0], -1000, 1000, "Translation."),
         rotation=_vector([0, 0, 0], -36000, 36000, "Degrees around the world origin."),
@@ -70,7 +77,11 @@ PARAMS = {
     "render": dict(
         samples=_whole(64, 1, 4096, "Paths per pixel. More is cleaner and slower."),
         bounces=_whole(5, 1, 16, "Maximum light bounces."),
-        exposure=_number(1, .01, 20, "Overall brightness.")),
+        exposure=_number(1, .01, 20, "Overall brightness."),
+        denoise=_number(0, 0, 1, "Smooth the noise of low sample counts."),
+        bloom=_number(0, 0, 2, "Glow around bright areas."),
+        motion_blur=_number(0, 0, 4, "Smear from camera movement, 1 is one frame at 24 fps."),
+        speed_lines=_number(0, 0, 1, "Lines flying out from the direction of travel.")),
 }
 
 
@@ -88,8 +99,10 @@ def _check_value(spec, value, where):
     elif spec["type"] == "int":
         valid = type(value) is int and number(value)
     elif isinstance(value, dict):
-        keys = value.get("keys")
-        valid = (set(value) == {"keys"} and isinstance(keys, list) and 1 <= len(keys) <= 256
+        keys, loop = value.get("keys"), value.get("loop", 1)
+        valid = (set(value) - {"loop", "linear"} == {"keys"} and type(value.get("linear", False)) is bool
+                 and type(loop) in (int, float) and loop > 0
+                 and isinstance(keys, list) and 1 <= len(keys) <= MAX_KEYS
                  and all(isinstance(k, list) and len(k) == 2 and type(k[0]) in (int, float)
                          and plain(k[1]) for k in keys)
                  and all(a[0] < b[0] for a, b in zip(keys, keys[1:])))
@@ -138,20 +151,24 @@ def validate(world):
 
 
 def value_at(value, time):
-    """Keys are blended with a smooth ease and held outside their range."""
+    """Keys are eased unless linear, held outside their range and repeated every loop seconds."""
     if not isinstance(value, dict):
         return value
     keys = value["keys"]
+    if "loop" in value:
+        time %= value["loop"]
     if time <= keys[0][0]:
         return keys[0][1]
-    for (t0, a), (t1, b) in zip(keys, keys[1:]):
-        if time < t1:
-            u = (time - t0) / (t1 - t0)
-            u = u*u*(3 - 2*u)
-            if isinstance(a, list):
-                return [x + (y - x)*u for x, y in zip(a, b)]
-            return a + (b - a)*u
-    return keys[-1][1]
+    if time >= keys[-1][0]:
+        return keys[-1][1]
+    n = bisect.bisect_right(keys, time, key=lambda k: k[0])
+    (t0, a), (t1, b) = keys[n-1], keys[n]
+    u = (time - t0) / (t1 - t0)
+    if not value.get("linear"):
+        u = u*u*(3 - 2*u)
+    if isinstance(a, list):
+        return [x + (y - x)*u for x, y in zip(a, b)]
+    return a + (b - a)*u
 
 
 def _resolve(params, specs, time):
@@ -192,7 +209,10 @@ def scene_text(world, time, width, height, seed):
     elevation, azimuth = math.radians(sky["sun_elevation"]), math.radians(sky["sun_azimuth"])
     sun = [math.cos(elevation)*math.sin(azimuth), math.sin(elevation),
            math.cos(elevation)*math.cos(azimuth)]
-    values = [width, height, render["samples"], render["bounces"], seed, render["exposure"],
+    values = [width, height, render["samples"], render["bounces"], seed, render["exposure"], render["denoise"], render["bloom"],
+              render["motion_blur"], render["speed_lines"], time,
+              *(before := _resolve(world["camera"], PARAMS["camera"], time - 1/24))["position"],
+              *before["target"],
               *camera["position"], *camera["target"], camera["fov"], camera["aperture"], camera["focus"],
               *sun, *(c*sky["sun_strength"] for c in sky["sun_color"]), sky["sun_size"],
               *(c*sky["brightness"] for c in sky["zenith"]),
@@ -204,16 +224,16 @@ def scene_text(world, time, width, height, seed):
         for matrix, position in placements(item, time):
             rows.append([SHAPES.index(item["shape"]), tube, *matrix.T.flat, *position,
                          *m["color"], *m["color2"], m["roughness"], m["metallic"], m["glass"],
-                         m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"]])
+                         m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"], m["wet"], m["steady"]])
     lines = [" ".join(map(str, values)), str(len(rows))]
     lines += [" ".join(f"{v:.9g}" for v in row) for row in rows]
     return "\n".join(lines) + "\n"
 
 
 def frame(world, time, width, height, seed):
-    exe, folder = films.prepare("tracer")
+    exe = cpp.tracer()
     text = scene_text(world, time, width, height, seed % 2**32)
-    result = subprocess.run([str(exe)], input=text.encode(), capture_output=True, cwd=folder)
+    result = subprocess.run([str(exe)], input=text.encode(), capture_output=True)
     if result.returncode or len(result.stdout) != width*height*3:
         raise RuntimeError("The path tracer failed")
     return np.frombuffer(result.stdout, "uint8").reshape(height, width, 3).copy()

@@ -11,7 +11,6 @@ from pathlib import Path
 import dreamer
 from dreamer import document
 from dreamer import native
-from dreamer import wz3grid
 
 
 def inspect_video(path, seconds, width, height, fps):
@@ -29,15 +28,12 @@ def inspect_video(path, seconds, width, height, fps):
 
 
 def produce(project, root, name, formats=None, width=1280, height=720, fps=30, workers=None):
-    grid = project if isinstance(project, dict) and "blocks" in project else None
-    if grid is not None:
-        project = wz3grid.compile_page(grid)
     dreamer.validate(project)
     native_only = {"linux", "windows"}
     if formats is None:
         formats = ["mp4", "wav"] + ([] if dreamer.video_only(project) else sorted(native_only))
     elif dreamer.video_only(project) and native_only & set(formats):
-        raise ValueError("Film and 3D scenes render to video only, not to native players")
+        raise ValueError("3D scenes render to video only, not to native players")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
         raise ValueError("Use a short job name with letters, digits, hyphens or underscores")
     if not set(formats) <= {"mp4", "wav", "linux", "windows", "json"}:
@@ -45,8 +41,6 @@ def produce(project, root, name, formats=None, width=1280, height=720, fps=30, w
     dest = root / name
     dest.mkdir(exist_ok=False)
     (dest / "project.json").write_text(json.dumps(project, indent=2)+"\n", encoding="utf-8")
-    if grid is not None:
-        (dest / "grid.json").write_text(json.dumps(grid, indent=2)+"\n", encoding="utf-8")
     seconds = project["seconds"]
     if "mp4" in formats:
         path = dest / "demo.mp4"

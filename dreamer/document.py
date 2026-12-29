@@ -1,7 +1,7 @@
 """Read, check and render .dreamer files.
 
 The wiring rules follow WerkPage::Connect1 of Werkkzeug3 (BSD-2-Clause,
-see modernization/wz3/LICENSE.txt).
+see LICENSE).
 """
 import argparse
 import json
@@ -210,7 +210,8 @@ def main(argv=None):
         sub.add_argument("--width", type=int, default=1280)
         sub.add_argument("--height", type=int, default=720)
     for sub in (frame, render):
-        sub.add_argument("--samples", type=int, help="Override the quality of all 3D scenes.")
+        sub.add_argument("--quality", choices=list(tracer.QUALITY), help="Render level of all 3D scenes.")
+        sub.add_argument("--samples", type=int, help="Paths per pixel, overrides the level.")
     frame.add_argument("--time", type=float, default=0, help="Seconds from the start.")
     render.add_argument("--fps", type=int, default=30)
     args = parser.parse_args(argv)
@@ -227,10 +228,13 @@ def main(argv=None):
                 out.write(json.dumps(load(args.source), indent=2) + "\n")
         else:
             project = compile_document(load(args.file))
-            if args.samples is not None:
+            if args.command in ("frame", "render"):
+                override = dict(tracer.QUALITY.get(args.quality, {}))
+                if args.samples is not None:
+                    override["samples"] = args.samples
                 for scene in project["scenes"]:
                     if scene["source"] == "trace":
-                        scene["world"]["render"] = dict(scene["world"]["render"], samples=args.samples)
+                        scene["world"]["render"] = dict(scene["world"]["render"], **override)
                 dreamer.validate(project)
             if args.command == "frame":
                 if not 0 <= args.time < project["seconds"]:

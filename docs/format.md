@@ -47,7 +47,19 @@ Numbers and vectors marked `animatable` accept keys in place of a value. Times a
 "position": {"keys": [[0, [-3, 2, 8]], [6, [3, 2, 7]]]}
 ```
 
-[still-life.dreamer](../demos/still-life.dreamer) is a complete example. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--samples 16` first. 3D scenes export to video only, not to native players.
+The [samples](../samples/README.md) are complete examples. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--quality draft` first. 3D scenes export to video only, not to native players.
+
+## Quality levels
+
+`frame` and `render` take `--quality` to override what the render blocks say. `--samples` sets the paths per pixel directly.
+
+| Level | Paths per pixel | Use |
+| --- | ---: | --- |
+| draft | 8, denoised | Fast videos and previews |
+| standard | 32, lightly denoised | Cleaner videos |
+| photo | 256 | Stills and final films, many times slower |
+
+More render params: `motion_blur` and `speed_lines` for camera movement, `bloom` for glow, `denoise`. More material params: `wet` for puddles, `steady` to keep a shape sharp under motion blur, pattern `windows` for lit facades. Keys also accept `"linear": true` and `"loop": seconds`.
 
 ## Edit by hand
 

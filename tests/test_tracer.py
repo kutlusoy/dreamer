@@ -6,7 +6,7 @@ import numpy as np
 import dreamer
 from dreamer import document, native, tracer
 
-DEMO = "demos/still-life.dreamer"
+DEMO = "samples/orrery/orrery.dreamer"
 
 
 def page(*blocks):
@@ -21,7 +21,7 @@ class SceneTests(unittest.TestCase):
     def test_demo(self):
         project = document.compile_document(document.load(DEMO))
         world = project["scenes"][0]["world"]
-        self.assertEqual(sum(len(tracer.placements(o, 0)) for o in world["objects"]), 23)
+        self.assertEqual(sum(len(tracer.placements(o, 0)) for o in world["objects"]), 12)
         with self.assertRaises(ValueError):
             native.header(project)
 

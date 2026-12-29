@@ -3,7 +3,7 @@
 Create procedural music videos and small executable demos on your computer. Dreamer Studio and AI agents share an editable JSON project, so you can switch between prompt-based composition and manual editing.
 
 ![Tunnel, aurora and orbit scenes](docs/images/preview.jpg)
-[Browse the sample gallery with source files, recordings and films](samples/README.md)
+[Three ray traced samples with a film and stills](samples/README.md)
 
 
 ## Get started
@@ -50,9 +50,10 @@ Find the editable project and exports under `output/first-song/`. The image incl
 | [packaging/](packaging/) | Desktop dependencies and PyInstaller build |
 | [projects/](projects/) | Local inputs mounted read-only in Docker |
 | [output/](output/) | Local render results |
-| [modernization/](modernization/) | Experimental Werkkzeug3 port, inventory and license |
+| [samples/](samples/) | Ray traced sample scenes |
+| [demos/](demos/) | Your own `.dreamer` files |
 
-Try the [operator grid](modernization/README.md) with [grid.json](examples/grid.json) or explore the [four-part choir](examples/ensemble.json).
+Explore the [four-part choir](examples/ensemble.json).
 
 ## Demo files
 
@@ -62,18 +63,8 @@ A `.dreamer` file holds a complete demo as a page of wired blocks. See the [form
 python -m dreamer.document render demos/welcome.dreamer output/welcome.mp4
 ```
 
-## Film scenes
-
-Besides `tunnel`, `aurora` and `orbit`, a project can use `duel` (hangar fight), `chase` (night run through the city) and `flyby` (spacecraft and planet). Try [films.json](examples/films.json).
-
-```sh
-python dreamer.py --spec examples/films.json --output films.mp4
-```
-
-They need g++ (GCC) outside Docker. A film starts with its scene, runs at its own speed and loops after 24, 120 or 12 seconds. Palette, BPM and seed do not change its picture, and the soundtrack still comes from the project score. Film scenes export to video only, not to native players.
-
 ## License
 
-Dreamer is released under the [BSD 2-Clause License](LICENSE). The adapted Werkkzeug3 code keeps its [own notice](modernization/wz3/LICENSE.txt). FFmpeg, SoundFont banks, voice models and other external dependencies have their own terms. Check them before distributing renders or executables.
+Dreamer is released under the [BSD 2-Clause License](LICENSE). The notice for the block wiring taken from Werkkzeug3 is included there. FFmpeg, SoundFont banks, voice models and other external dependencies have their own terms. Check them before distributing renders or executables.
 
 Local projects and output files are ignored by Git. Coding agents should read [AGENTS.md](AGENTS.md) before generating a project.

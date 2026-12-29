@@ -1,13 +1,10 @@
-import random
-import shutil
-import subprocess
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
 import dreamer
-from dreamer import document, operators, wz3grid
+from dreamer import document, operators
 
 DEMO = Path("demos/welcome.dreamer")
 
@@ -59,16 +56,11 @@ class DocumentTests(unittest.TestCase):
             document.main(["frame", str(DEMO), str(out), "--width", "64", "--height", "36"])
             self.assertEqual(out.read_bytes()[:4], b"\x89PNG")
 
-
-@unittest.skipUnless(shutil.which("g++"), "Requires a C++20 compiler")
 class WiringTests(unittest.TestCase):
-    def test_matches_connector(self):
-        rng = random.Random(3)
-        with tempfile.TemporaryDirectory() as tmp:
-            binary = Path(tmp, "grid.exe")
-            subprocess.run(["g++", "-std=c++20", "modernization/wz3/connect.cpp", "-o", binary], check=True)
-            for _ in range(100):
-                blocks = [dict(x=rng.randrange(8), y=rng.randrange(4), width=rng.randrange(1, 5),
-                               hidden=rng.random() < .1, bypass=rng.random() < .2)
-                          for _ in range(rng.randrange(1, 24))]
-                self.assertEqual(document.connect(blocks), wz3grid.connect(blocks, binary))
+    def test_overlap_and_bypass(self):
+        def block(x, y, width=1, **flags):
+            return dict(x=x, y=y, width=width, **flags)
+        blocks = [block(0, 0), block(1, 0), block(0, 1, 2, bypass=True),
+                  block(1, 2, bypass=True), block(1, 3), block(3, 1, bypass=True), block(3, 2)]
+        self.assertEqual(document.connect(blocks), [[], [], [0, 1], [0], [0], [], []])
+

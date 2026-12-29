@@ -11,13 +11,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from dreamer import score, instruments, films, tracer
+from dreamer import score, instruments, tracer
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
-           "orbit": "orbit|planet|eclipse|finsternis",
-           "duel": "duel|duell|lightsaber|lichtschwert",
-           "chase": "chase|verfolgung|parkour",
-           "flyby": "flyby|spaceship|raumschiff"}
+           "orbit": "orbit|planet|eclipse|finsternis"}
 COLORS = {"neon": [[16, 185, 255], [255, 36, 149]],
           "fire": [[255, 49, 12], [255, 197, 50]],
           "ice": [[50, 93, 255], [62, 255, 202]]}
@@ -29,7 +26,7 @@ def plan(prompt):
             for m in re.finditer(pattern, p)]
     tempo = re.search(r'(\d+)\s*bpm', p)
     duration = re.search(r'(\d+)\s*(?:s\b|sek|sec)', p)
-    scenes = [name for _, name in sorted(hits)] or ["tunnel", "aurora", "orbit"]
+    scenes = [name for _, name in sorted(hits)] or list(EFFECTS)
     ops = [{"type": m[0], "amount": OPERATORS[m[0]]}
            for m in re.finditer(r"\b(?:" + "|".join(OPERATORS) + r")\b", p)]
     if ops:
@@ -83,8 +80,8 @@ def validate(d):
 
 
 def video_only(d):
-    """Films and 3D scenes have no counterpart in the native player."""
-    return any(stack(s)["source"] in (*films.FILMS, "trace") for s in d["scenes"])
+    """3D scenes have no counterpart in the native player."""
+    return any(stack(s)["source"] == "trace" for s in d["scenes"])
 
 
 def apply_ops(image, ops):
@@ -147,13 +144,10 @@ def frame(d, w, h, t):
     pos = t/d["seconds"]*len(d["scenes"])
     node = stack(d["scenes"][int(pos)])
     scene = node["source"]
-    if scene in films.FILMS or scene == "trace":
+    if scene == "trace":
         slot = d["seconds"]/len(d["scenes"])
         local = (pos - int(pos))*slot
-        if scene == "trace":
-            output = tracer.frame(node["world"], local, w, h, d["seed"] + round(t*1000))
-        else:
-            output = films.frame(scene, local, w, h)
+        output = tracer.frame(node["world"], local, w, h, d["seed"] + round(t*1000))
         gain = min(1, local*2, (slot - local)*2)
         if gain < 1:
             output = (output*np.float32(max(0, gain))).astype("uint8")

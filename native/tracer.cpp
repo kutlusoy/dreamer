@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <thread>
 #include <utility>
@@ -45,7 +47,8 @@ enum Shape { SPHERE, BOX, CYLINDER, TORUS, PLANE };
 // A unit primitive placed by the columns a, b, c and the position p.
 struct Object {
     int shape, pattern;
-    float tube, rough, metal, glass, ior, emit, scale;
+    float tube, rough, metal, glass, ior, emit, scale, wet, steady;
+    bool lamp = false;
     V a, b, c, p, color, color2;
     V ia, ib, ic, lo, hi;
     V local(V d) const { return {dot(ia, d), dot(ib, d), dot(ic, d)}; }
@@ -58,10 +61,13 @@ struct Node { V lo, hi; int left, first, count; };
 std::vector<Node> nodes;
 
 struct Hit { float t = FAR; int id = -1; V n; };
+struct Guide { V albedo{1, 1, 1}, normal; float depth = 1e4f; bool done = false; float first = 1e4f; bool steady = false; };
 
-bool slab(V lo, V hi, V o, V inv, float limit) {
+// Entry distance into a box, or FAR if the ray misses it.
+float slab(const V& lo, const V& hi, const V& o, const V& inv, float limit) {
     V a = (lo-o)*inv, b = (hi-o)*inv, near = lower(a, b), far = upper(a, b);
-    return std::max({near.x, near.y, near.z, 0.f}) <= std::min({far.x, far.y, far.z, limit});
+    float enter = std::max({near.x, near.y, near.z, 0.f});
+    return enter <= std::min({far.x, far.y, far.z, limit}) ? enter : FAR;
 }
 
 float torus(V p, float tube) {
@@ -147,22 +153,27 @@ void build(int index, int first, int count) {
     build(left+1, first+half, count-half);
 }
 
-Hit closest(V o, V d) {
+// Nearest hit, or any hit closer than reach if reach is given.
+Hit closest(V o, V d, float reach = 0) {
     Hit hit;
     for (int id : planes) intersect(id, o, d, hit);
-    if (order.empty()) return hit;
+    if (order.empty() || hit.t < reach) return hit;
     V inv{1/d.x, 1/d.y, 1/d.z};
     int stack[64], top = 0;
     stack[top++] = 0;
     while (top) {
         const Node& node = nodes[stack[--top]];
-        if (!slab(node.lo, node.hi, o, inv, hit.t)) continue;
-        if (node.left < 0)
+        if (node.left < 0) {
             for (int i = node.first; i < node.first+node.count; i++) intersect(order[i], o, d, hit);
-        else {
-            stack[top++] = node.left;
-            stack[top++] = node.left+1;
+            if (hit.t < reach) break;
+            continue;
         }
+        const Node &a = nodes[node.left], &b = nodes[node.left+1];
+        float ta = slab(a.lo, a.hi, o, inv, hit.t), tb = slab(b.lo, b.hi, o, inv, hit.t);
+        int first = node.left, second = node.left+1;
+        if (tb < ta) { std::swap(ta, tb); std::swap(first, second); }
+        if (tb < FAR) stack[top++] = second;
+        if (ta < FAR) stack[top++] = first;
     }
     return hit;
 }
@@ -206,6 +217,16 @@ V albedo(const Object& s, V p) {
     return mix(s.color, s.color2, t);
 }
 
+// Facade cells of 1.1 by 1.3 units. Returns the brightness of a lit window.
+float window(V p, V n, bool& pane) {
+    float u = (std::fabs(n.x) > std::fabs(n.z) ? p.z : p.x)/1.1f, v = p.y/1.3f;
+    pane = std::fabs(n.y) < 0.5f && v > 1 && u-std::floor(u) > 0.18f && u-std::floor(u) < 0.82f
+           && v-std::floor(v) > 0.22f && v-std::floor(v) < 0.78f;
+    if (!pane) return 0;
+    float r = value_noise({std::floor(u)*7.31f, std::floor(v)*5.17f, std::floor((n.x+n.z)*3)});
+    return r > 0.62f ? (r-0.62f)*3 : 0;
+}
+
 // Orthonormal frame around n applied to spherical coordinates.
 V around(V n, float cosine, float phi) {
     V u = unit(cross(std::fabs(n.y) < 0.9f ? V{0, 1, 0} : V{1, 0, 0}, n)), v = cross(n, u);
@@ -241,12 +262,12 @@ V reflectance(const Object& s, V base, V n, V view, V l) {
 
 V direct(const Object& s, V base, V p, V n, V view, V l, float reach, int light, V radiance) {
     if (dot(n, l) <= 0) return {};
-    Hit block = closest(p + n*1e-3f, l);
+    Hit block = closest(p + n*1e-3f, l, light >= 0 ? 0 : reach);
     if (light >= 0 ? block.id != light : block.t < reach) return {};
     return reflectance(s, base, n, view, l)*radiance;
 }
 
-V radiance(V o, V d, int bounces, Random& rng) {
+V radiance(V o, V d, int bounces, Random& rng, Guide& guide) {
     V total, weight{1, 1, 1};
     // Lights sampled directly are skipped when a diffuse bounce finds them again.
     bool sampled = false;
@@ -256,14 +277,43 @@ V radiance(V o, V d, int bounces, Random& rng) {
             V c = sky(d);
             if (!sampled && dot(d, sun) > sun_cos) c = c + sunlight*(1/(2*PI*(1-sun_cos)));
             total = total + weight*c;
+            if (!guide.done) {
+                guide.albedo = upper(lower(weight*c, {1, 1, 1}), {});
+                guide.normal = d*-1;
+                guide.done = true;
+            }
             break;
         }
-        const Object& s = objects[hit.id];
-        bool lamp = s.emit > 0 && s.shape == SPHERE;
+        Object s = objects[hit.id];
         V p = o + d*hit.t, base = albedo(s, p);
-        if (s.emit > 0) {
-            if (!(sampled && lamp)) total = total + weight*base*s.emit;
+        bool mirror = s.glass > 0.5f || (s.metal > 0.5f && s.rough < 0.08f);
+        if (depth == 0) {
+            guide.first = hit.t;
+            guide.steady = s.steady > 0.5f;
+        }
+        if (!guide.done && !mirror) {
+            guide.albedo = base;
+            guide.normal = hit.n;
+            guide.depth = hit.t;
+            guide.done = true;
+        }
+        if (s.pattern == 4) {
+            bool pane;
+            float lit = window(p, hit.n, pane);
+            base = pane ? s.color*0.25f : s.color;
+            if (pane) { s.rough = 0.06f; s.metal = 0; }
+            if (lit > 0) {
+                total = total + weight*s.color2*(s.emit*lit);
+                break;
+            }
+        } else if (s.emit > 0) {
+            if (!(sampled && s.lamp)) total = total + weight*base*s.emit;
             break;
+        }
+        if (s.wet > 0) {
+            float pool = std::min(1.f, std::max(0.f, (value_noise(p*0.45f) - 0.62f + s.wet*0.35f)*5));
+            s.rough += (0.02f - s.rough)*pool*s.wet;
+            base = base*(1 - 0.5f*s.wet);
         }
         bool inside = dot(hit.n, d) > 0;
         V n = inside ? hit.n*-1 : hit.n, view = d*-1;
@@ -285,16 +335,18 @@ V radiance(V o, V d, int bounces, Random& rng) {
         if (sampled) {
             V l = around(sun, 1 - rng.next()*(1-sun_cos), 2*PI*rng.next());
             total = total + weight*direct(s, base, p, n, view, l, FAR, -1, sunlight);
-            for (int id : lamps) {
+            if (!lamps.empty()) {
+                int id = lamps[std::min(size_t(rng.next()*lamps.size()), lamps.size()-1)];
                 const Object& e = objects[id];
                 float radius = std::sqrt(dot(e.a, e.a));
                 V to = e.p - p;
                 float dist2 = dot(to, to);
-                if (dist2 <= radius*radius) continue;
+                if (dist2 > radius*radius) {
                 float cosine = std::sqrt(1 - radius*radius/dist2);
                 V dir = around(unit(to), 1 - rng.next()*(1-cosine), 2*PI*rng.next());
-                V power = albedo(e, e.p)*(e.emit*2*PI*(1-cosine));
+                V power = albedo(e, e.p)*(e.emit*2*PI*(1-cosine)*lamps.size());
                 total = total + weight*direct(s, base, p, n, view, dir, FAR, id, power);
+                }
             }
         }
         float alpha = std::max(s.rough*s.rough, 0.002f);
@@ -322,7 +374,172 @@ V radiance(V o, V d, int bounces, Random& rng) {
         }
     }
     float peak = std::max({total.x, total.y, total.z});
-    return peak > 20 ? total*(20/peak) : total;
+    return peak > 12 ? total*(12/peak) : total;
+}
+
+float luma(V c) { return 0.3f*c.x + 0.6f*c.y + 0.1f*c.z; }
+
+void parallel(int rows, const std::function<void(int)>& job) {
+    std::atomic<int> next{0};
+    auto work = [&] { for (int y; (y = next++) < rows;) job(y); };
+    std::vector<std::thread> threads;
+    for (unsigned i = 1; i < std::max(1u, std::thread::hardware_concurrency()); i++) threads.emplace_back(work);
+    work();
+    for (auto& t : threads) t.join();
+}
+
+// Spread light above white into its surroundings.
+void bloom(std::vector<V>& color, int width, int height, float exposure, float strength) {
+    int w = (width+3)/4, h = (height+3)/4, radius = std::max(2, h/34);
+    std::vector<V> bright(size_t(w)*h), temp(bright.size());
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) {
+            V c = color[size_t(y)*width+x]*exposure;
+            V over = upper(c - V{0.9f, 0.9f, 0.9f}, {});
+            bright[size_t(y/4)*w+x/4] = bright[size_t(y/4)*w+x/4] + over*(1.f/16/exposure);
+        }
+    for (int pass = 0; pass < 6; pass++) {
+        int sx = pass % 2 == 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                V sum;
+                for (int k = -radius; k <= radius; k++) {
+                    int qx = std::min(w-1, std::max(0, x + (sx ? k : 0)));
+                    int qy = std::min(h-1, std::max(0, y + (sx ? 0 : k)));
+                    sum = sum + bright[size_t(qy)*w+qx];
+                }
+                temp[size_t(y)*w+x] = sum*(1.f/(2*radius+1));
+            }
+        bright.swap(temp);
+    }
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) {
+            float u = std::max(0.f, x/4.f - 0.375f), v = std::max(0.f, y/4.f - 0.375f);
+            int i = std::min(int(u), w-1), j = std::min(int(v), h-1), i1 = std::min(i+1, w-1), j1 = std::min(j+1, h-1);
+            V glow = mix(mix(bright[size_t(j)*w+i], bright[size_t(j)*w+i1], u-i),
+                         mix(bright[size_t(j1)*w+i], bright[size_t(j1)*w+i1], u-i), v-j);
+            color[size_t(y)*width+x] = color[size_t(y)*width+x] + glow*strength;
+        }
+}
+
+struct View {
+    V eye, forward, right, up;
+    float span;
+    void aim(V from, V to, float fov) {
+        eye = from;
+        forward = unit(to-from);
+        right = unit(cross(forward, std::fabs(forward.y) > 0.999f ? V{0, 0, 1} : V{0, 1, 0}));
+        up = cross(right, forward);
+        span = std::tan(fov*PI/360);
+    }
+    V ray(float x, float y, int width, int height) const {
+        return unit(forward + right*((2*x-width)/height*span) + up*((height-2*y)/height*span));
+    }
+    bool project(V point, int width, int height, float& x, float& y) const {
+        V q = point-eye;
+        float z = dot(q, forward);
+        if (z < 0.1f) return false;
+        x = (dot(q, right)/z/span*height + width)/2;
+        y = (height - dot(q, up)/z/span*height)/2;
+        return true;
+    }
+};
+
+// Smear every pixel along its way since the previous frame. Steady objects stay sharp.
+void motion(std::vector<V>& color, const std::vector<Guide>& guide, const View& now, const View& before,
+            int width, int height, float shutter) {
+    std::vector<V> out(color);
+    parallel(height, [&](int y) {
+        for (int x = 0; x < width; x++) {
+            size_t i = size_t(y)*width+x;
+            if (guide[i].steady) continue;
+            float depth = guide[i].first, px, py;
+            V point = now.eye + now.ray(x+0.5f, y+0.5f, width, height)*depth;
+            if (!before.project(point, width, height, px, py)) continue;
+            float dx = (px-x-0.5f)*shutter, dy = (py-y-0.5f)*shutter;
+            // Shorter streaks close to the camera keep the street readable.
+            float near = std::min(1.f, std::max(0.f, (1/depth - 1.f/15)*7.5f));
+            float limit = height*(0.08f - 0.062f*near), length = std::hypot(dx, dy);
+            if (length < 0.5f) continue;
+            if (length > limit) { dx *= limit/length; dy *= limit/length; }
+            V sum;
+            for (int k = 0; k < 16; k++) {
+                int qx = std::min(width-1, std::max(0, int(x + 0.5f + dx*k/15)));
+                int qy = std::min(height-1, std::max(0, int(y + 0.5f + dy*k/15)));
+                size_t j = size_t(qy)*width+qx;
+                sum = sum + color[guide[j].steady ? i : j];
+            }
+            out[i] = sum*(1.f/16);
+        }
+    });
+    color.swap(out);
+}
+
+// Thin lines that fly outwards from the direction of travel.
+void streaks(std::vector<V>& color, const std::vector<Guide>& guide, const View& now, const View& before,
+             int width, int height, float strength, float time) {
+    float cx, cy;
+    V travel = now.eye-before.eye;
+    if (dot(travel, travel) < 1e-6f || !now.project(now.eye + unit(travel)*1000, width, height, cx, cy)) return;
+    cx = std::min(width*0.9f, std::max(width*0.1f, cx));
+    cy = std::min(height*0.85f, std::max(height*0.15f, cy));
+    auto noise = [](uint32_t i) {
+        i *= 2654435761u; i ^= i >> 15; i *= 2246822519u;
+        return (i >> 8)/16777216.f;
+    };
+    float unit_size = height/432.f;
+    for (uint32_t n = 1; n <= 185; n++) {
+        float angle = noise(n*317)*2*PI, t = std::fmod(noise(n*511) + time*(1.9f + noise(n)*2), 1.f);
+        float start = (125 + 470*t)*unit_size, dx = std::cos(angle), dy = std::sin(angle)*0.69f;
+        int length = int((32 + noise(n*719)*161)*unit_size);
+        V tone = n % 4 ? V{1, 0.95f, 0.85f} : V{0.05f, 0.1f, 0.25f};
+        for (int k = 0; k < length; k++) {
+            int x = int(cx + dx*(start+k)), y = int(cy + dy*(start+k));
+            if (x < 0 || y < 0 || x >= width || y >= height) continue;
+            size_t i = size_t(y)*width+x;
+            if (guide[i].steady) continue;
+            float edge = (std::fabs(x-width/2.f) + std::fabs(y-height/2.f)*1.3f)/unit_size - 152;
+            float alpha = std::min(1.f, std::max(0.f, edge/248))*0.3f*strength*std::sin(k*PI/length);
+            color[i] = mix(color[i], tone, alpha);
+        }
+    }
+}
+
+// Edge-aware a-trous filter on the lighting, guided by albedo, normal and depth.
+void denoise(std::vector<V>& color, const std::vector<Guide>& guide, int width, int height, float strength) {
+    auto tint = [&](int i) { return guide[i].albedo + V{0.05f, 0.05f, 0.05f}; };
+    std::vector<V> light(color.size()), out(color.size());
+    for (size_t i = 0; i < color.size(); i++) {
+        V a = tint(int(i));
+        light[i] = {color[i].x/a.x, color[i].y/a.y, color[i].z/a.z};
+    }
+    const float kernel[3] = {0.375f, 0.25f, 0.0625f};
+    for (int step = 1; step <= 8; step *= 2) {
+        parallel(height, [&](int y) {
+            for (int x = 0; x < width; x++) {
+                int i = y*width+x;
+                V sum;
+                float total = 0, center = luma(light[i]);
+                for (int dy = -2; dy <= 2; dy++)
+                    for (int dx = -2; dx <= 2; dx++) {
+                        int qx = x+dx*step, qy = y+dy*step;
+                        if (qx < 0 || qy < 0 || qx >= width || qy >= height) continue;
+                        int j = qy*width+qx;
+                        float facing = std::max(0.f, dot(guide[i].normal, guide[j].normal));
+                        for (int k = 0; k < 5; k++) facing *= facing;
+                        float far = std::fabs(guide[i].depth-guide[j].depth)/(0.05f*guide[i].depth*step + 1e-3f);
+                        float shade = std::fabs(center-luma(light[j]))/(strength*(center + 0.15f)*2/step + 1e-3f);
+                        float w = kernel[std::abs(dx)]*kernel[std::abs(dy)]*facing*std::exp(-far-shade);
+                        if (i == j) w = kernel[0]*kernel[0];
+                        sum = sum + light[j]*w;
+                        total += w;
+                    }
+                out[i] = sum*(1/total);
+            }
+        });
+        light.swap(out);
+    }
+    for (size_t i = 0; i < color.size(); i++) color[i] = light[i]*tint(int(i));
 }
 
 unsigned char encode(float x) {
@@ -335,8 +552,9 @@ int main() {
     int width, height, samples, bounces, count;
     uint64_t seed;
     V eye, target;
-    float fov, aperture, focus, exposure, sun_size;
-    std::cin >> width >> height >> samples >> bounces >> seed >> exposure
+    float fov, aperture, focus, exposure, sun_size, clean, glare, shutter, lines, time;
+    V eye_before, target_before;
+    std::cin >> width >> height >> samples >> bounces >> seed >> exposure >> clean >> glare >> shutter >> lines >> time >> eye_before >> target_before
              >> eye >> target >> fov >> aperture >> focus
              >> sun >> sunlight >> sun_size >> zenith >> horizon >> count;
     if (!std::cin || width < 1 || height < 1 || samples < 1 || count < 0) return 1;
@@ -346,7 +564,7 @@ int main() {
     for (int i = 0; i < count; i++) {
         Object& s = objects[i];
         std::cin >> s.shape >> s.tube >> s.a >> s.b >> s.c >> s.p >> s.color >> s.color2
-                 >> s.rough >> s.metal >> s.glass >> s.ior >> s.emit >> s.pattern >> s.scale;
+                 >> s.rough >> s.metal >> s.glass >> s.ior >> s.emit >> s.pattern >> s.scale >> s.wet >> s.steady;
         float det = dot(s.a, cross(s.b, s.c));
         if (!std::cin || std::fabs(det) < 1e-12f) return 1;
         s.ia = cross(s.b, s.c)*(1/det);
@@ -361,8 +579,13 @@ int main() {
         s.hi = s.p+reach;
         if (s.shape == PLANE) planes.push_back(i);
         else order.push_back(i);
-        if (s.emit > 0 && s.shape == SPHERE && lamps.size() < 8) lamps.push_back(i);
+        if (s.emit > 0 && s.shape == SPHERE && s.pattern != 4) lamps.push_back(i);
     }
+    // Only the lamps nearest to the target are sampled directly.
+    auto distance = [&](int i) { V to = objects[i].p - target; return dot(to, to); };
+    std::sort(lamps.begin(), lamps.end(), [&](int a, int b) { return distance(a) < distance(b); });
+    if (lamps.size() > 8) lamps.resize(8);
+    for (int i : lamps) objects[i].lamp = true;
     if (!order.empty()) {
         nodes.resize(1);
         nodes.reserve(2*order.size()+2);
@@ -373,35 +596,43 @@ int main() {
     V up = cross(right, forward);
     float span = std::tan(fov*PI/360);
     if (focus <= 0) focus = std::sqrt(dot(target-eye, target-eye));
-    std::vector<unsigned char> image(size_t(width)*height*3);
-    std::atomic<int> row{0};
-    auto work = [&] {
-        for (int y; (y = row++) < height;)
-            for (int x = 0; x < width; x++) {
-                Random rng{seed*0x9e3779b97f4a7c15ULL + uint64_t(y)*width + x + 1};
-                rng.next();
-                V sum;
-                for (int k = 0; k < samples; k++) {
-                    float u = (2*(x+rng.next()) - width)/height*span;
-                    float v = (height - 2*(y+rng.next()))/height*span;
-                    V origin = eye, dir = unit(forward + right*u + up*v);
-                    if (aperture > 0) {
-                        float r = aperture*std::sqrt(rng.next()), a = 2*PI*rng.next();
-                        V point = eye + dir*(focus/dot(dir, forward));
-                        origin = eye + right*(r*std::cos(a)) + up*(r*std::sin(a));
-                        dir = unit(point-origin);
-                    }
-                    sum = sum + radiance(origin, dir, bounces, rng);
+    std::vector<V> color(size_t(width)*height);
+    std::vector<Guide> guides(color.size());
+    parallel(height, [&](int y) {
+        for (int x = 0; x < width; x++) {
+            size_t i = size_t(y)*width+x;
+            Random rng{seed*0x9e3779b97f4a7c15ULL + i + 1};
+            rng.next();
+            V sum;
+            for (int k = 0; k < samples; k++) {
+                float u = (2*(x+rng.next()) - width)/height*span;
+                float v = (height - 2*(y+rng.next()))/height*span;
+                V origin = eye, dir = unit(forward + right*u + up*v);
+                if (aperture > 0) {
+                    float r = aperture*std::sqrt(rng.next()), a = 2*PI*rng.next();
+                    V point = eye + dir*(focus/dot(dir, forward));
+                    origin = eye + right*(r*std::cos(a)) + up*(r*std::sin(a));
+                    dir = unit(point-origin);
                 }
-                sum = sum*(exposure/samples);
-                unsigned char* out = &image[(size_t(y)*width+x)*3];
-                out[0] = encode(sum.x); out[1] = encode(sum.y); out[2] = encode(sum.z);
+                Guide guide;
+                sum = sum + radiance(origin, dir, bounces, rng, guide);
+                if (k == 0) guides[i] = guide;
             }
-    };
-    std::vector<std::thread> threads;
-    for (unsigned i = 1; i < std::max(1u, std::thread::hardware_concurrency()); i++) threads.emplace_back(work);
-    work();
-    for (auto& t : threads) t.join();
+            color[i] = sum*(1.f/samples);
+        }
+    });
+    if (clean > 0) denoise(color, guides, width, height, clean);
+    View now, before;
+    now.aim(eye, target, fov);
+    before.aim(eye_before, target_before, fov);
+    if (shutter > 0) motion(color, guides, now, before, width, height, shutter);
+    if (lines > 0) streaks(color, guides, now, before, width, height, lines, time);
+    if (glare > 0) bloom(color, width, height, exposure, glare);
+    std::vector<unsigned char> image(color.size()*3);
+    for (size_t i = 0; i < color.size(); i++) {
+        V c = color[i]*exposure;
+        image[3*i] = encode(c.x); image[3*i+1] = encode(c.y); image[3*i+2] = encode(c.z);
+    }
 #ifdef _WIN32
     _setmode(1, _O_BINARY);
 #endif
