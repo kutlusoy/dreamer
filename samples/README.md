@@ -1,6 +1,6 @@
 # Samples
 
-Each sample is a single `.dreamer` file that holds the whole scene. The stills are rendered at high quality. The film uses the fast draft level. Raise the level for cleaner pictures, at the cost of render time.
+Each sample is a single `.dreamer` file that holds the whole scene. The stills are rendered at high quality. The film uses a fast setting with 6 paths per pixel. Raise the level for cleaner pictures, at the cost of render time.
 
 ```sh
 python -m dreamer.document frame samples/orrery/orrery.dreamer still.png --time 4 --quality photo
