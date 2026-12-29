@@ -51,7 +51,7 @@ The [samples](../samples/README.md) are complete examples. Rendering needs g++ o
 
 ## Figures
 
-`limb` blocks build characters and creatures. Each is a tapered bone from `start` to `end`. All limbs with the same `body` number melt into one smooth skin, `blend` sets how softly. Every limb keeps its own material, so one skin can carry skin, cloth and shoes. Animate the joints with keys. The runner in [Switchback Neon](../samples/switchback-neon/build.py) is built this way.
+`limb` blocks build characters and creatures. Each is a tapered bone from `start` to `end`. All limbs with the same `body` number melt into one smooth skin, `blend` sets how softly. Every limb keeps its own material, so one skin can carry skin, cloth and shoes. Animate the joints with keys. The runner in [Switchback Neon](../samples/switchback-neon/switchback-neon.dreamer) is built this way.
 
 ## Quality levels
 

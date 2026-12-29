@@ -1,6 +1,6 @@
 # Samples
 
-Each sample is a `.dreamer` file plus the script that wrote it. The stills are rendered at high quality. The film uses the fast draft level. Raise the level for cleaner pictures, at the cost of render time.
+Each sample is a single `.dreamer` file that holds the whole scene. The stills are rendered at high quality. The film uses the fast draft level. Raise the level for cleaner pictures, at the cost of render time.
 
 ```sh
 python -m dreamer.document frame samples/orrery/orrery.dreamer still.png --time 4 --quality photo
@@ -11,7 +11,7 @@ Rendering needs g++ outside Docker. Switchback Neon also needs the [SoundFont se
 
 ## Switchback Neon
 
-Two minute night run through a wet city, 144 BPM. [Watch the film](switchback-neon/switchback-neon.mp4).
+Two minute night run through a wet city, 144 BPM. [Watch the film](switchback-neon/switchback-neon.mp4) · [Scene file](switchback-neon/switchback-neon.dreamer)
 
 ![Runner from behind on a wet neon street](switchback-neon/start.jpg)
 
