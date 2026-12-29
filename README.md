@@ -54,6 +54,14 @@ Find the editable project and exports under `output/first-song/`. The image incl
 
 Try the [operator grid](modernization/README.md) with [grid.json](examples/grid.json) or explore the [four-part choir](examples/ensemble.json).
 
+## Demo files
+
+A `.dreamer` file holds a complete demo as a page of wired blocks. See the [format guide](docs/format.md) and the [demos folder](demos/README.md).
+
+```sh
+python -m dreamer.document render demos/welcome.dreamer output/welcome.mp4
+```
+
 ## Film scenes
 
 Besides `tunnel`, `aurora` and `orbit`, a project can use `duel` (hangar fight), `chase` (night run through the city) and `flyby` (spacecraft and planet). Try [films.json](examples/films.json).

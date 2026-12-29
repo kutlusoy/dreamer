@@ -228,7 +228,11 @@ def main():
     parser.add_argument("--fps", type=int, default=30, help="Frames per second, 1–120 (default 30).")
     parser.add_argument("--workers", type=int, help="Render threads (default automatic).")
     args = parser.parse_args()
-    spec = json.loads(args.spec.read_text()) if args.spec else plan(args.prompt)
+    if args.spec and args.spec.suffix == ".dreamer":
+        from dreamer import document
+        spec = document.compile_document(document.load(args.spec))
+    else:
+        spec = json.loads(args.spec.read_text()) if args.spec else plan(args.prompt)
     validate(spec)
     if args.plan:
         print(json.dumps(spec, indent=2))

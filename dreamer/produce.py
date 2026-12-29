@@ -9,6 +9,7 @@ import wave
 from pathlib import Path
 
 import dreamer
+from dreamer import document
 from dreamer import native
 from dreamer import wz3grid
 
@@ -88,6 +89,8 @@ if __name__ == "__main__":
     try:
         if args.spec == "-":
             data = json.load(sys.stdin)
+        elif args.spec and args.spec.endswith(".dreamer"):
+            data = document.compile_document(document.load(args.spec))
         elif args.spec:
             data = json.loads(Path(args.spec).read_text(encoding="utf-8"))
         else:

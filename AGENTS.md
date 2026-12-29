@@ -14,6 +14,10 @@ Use the local Python commands below when the user requests local execution. Do n
 
 For experimental raster pages, read modernization/README.md. Write blocks in place of scenes using examples/grid.json as a template. Pass the page via --spec to the container. Return both grid.json for layout edits and project.json for Studio.
 
+## .dreamer files
+
+For a demo the user wants to keep and edit, deliver `demos/<name>.dreamer`. Read docs/format.md, then run `python -m dreamer.document ops` to get the available blocks. Write the page as JSON outside the repository, build the file with `python -m dreamer.document pack page.json demos/<name>.dreamer`, check it, and look at single pictures from the `frame` command before rendering. To revise a demo, unpack it, keep unaffected blocks and pack it under a new name unless the user asks to replace it. Blocks can only use listed types. Say so when a request needs something else.
+
 ## Project format
 
 Translate the user's creative brief into a UTF-8 JSON file using examples/example.json as a template. Write only data in this file. Use exactly these fields:
