@@ -138,6 +138,7 @@ def save(document, path, overwrite=False):
     # A fixed timestamp keeps files identical for identical content.
     info = zipfile.ZipInfo(ENTRY, (1980, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
     with zipfile.ZipFile(path, "w" if overwrite else "x") as archive:
         archive.writestr(info, text)
 
