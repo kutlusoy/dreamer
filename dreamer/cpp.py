@@ -19,8 +19,10 @@ def build(folder):
     if not compiler:
         raise RuntimeError("3D scenes need g++. Install GCC or set CXX.")
     exe = Path(folder) / NAME
-    result = subprocess.run([compiler, "-std=c++17", "-O3", "-ffast-math", "-pthread", str(SOURCE), "-o", str(exe)],
-                            capture_output=True, text=True)
+    # A static Windows binary runs without the compiler's libraries on PATH.
+    extra = ["-static"] if sys.platform == "win32" else []
+    result = subprocess.run([compiler, "-std=c++17", "-O3", "-ffast-math", "-pthread", *extra,
+                             str(SOURCE), "-o", str(exe)], capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError("Could not build the path tracer. " + result.stderr[:600])
     return exe

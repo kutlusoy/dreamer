@@ -10,18 +10,23 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QSaveFile, QIODevice
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QMenu, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QMainWindow, QMessageBox, QPushButton, QSlider, QTabWidget,
+    QMainWindow, QMessageBox, QPushButton, QScrollArea, QSlider, QSplitter, QTabWidget,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 import dreamer
-from dreamer import document
-from dreamer import native
+from dreamer import cpp, document, native, tracer
+from dreamer import page as pages
 from dreamer import score, choir
+from dreamer.blockgrid import CATEGORIES, COLORS, BlockGrid
+from dreamer.inspector import Inspector
 from dreamer.instrument_editor import InstrumentEditor
+from dreamer.viewport import SceneStrip, Viewport
+
+PREVIEW = {"Fast": (480, 270, 2), "Draft": (640, 360, 8), "Standard": (960, 540, 32)}
 
 
 def row(layout):
@@ -44,45 +49,38 @@ def choice(layout, items):
     return widget
 
 
-def normalized(project):
-    dreamer.validate(project)
-    result = copy.deepcopy(project)
-    result.setdefault("score", score.default())
-    result["scenes"] = [dreamer.stack(s) for s in result["scenes"]]
-    return result
-
-
 class Studio(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Dreamer Studio")
-        self.resize(1120, 780)
+        self.resize(1280, 900)
         self.pool = ThreadPoolExecutor(1)
+        self.painter = ThreadPoolExecutor(1)
         self.temp = tempfile.TemporaryDirectory()
-        self.job = self.audio = None
-        self.history = []
+        self.job = self.audio = self.drawing = None
+        self.wanted = False
+        self.history, self.future = [], []
+        self.last_edit = (None, 0)
         self.ready = False
-        self.index = self.op_index = 0
-        self.project = normalized(dreamer.plan("12 seconds neon tunnel aurora orbit echo 120 BPM"))
-        self.saved = self.project
+        self.shown = None
+        self.page = document.from_project(dreamer.plan("12 seconds neon tunnel aurora orbit echo 120 BPM")
+                                          | {"score": score.default()})
+        self.saved = self.page
         self.path = None
+        self.analyze()
+        self.build_menus()
         central = QWidget()
         self.setCentralWidget(central)
         page = QVBoxLayout(central)
-        page.setContentsMargins(18, 14, 18, 14)
-        top = row(page)
-        brand = QLabel("◩  Dreamer")
-        brand.setObjectName("brand")
-        top.addWidget(brand)
-        top.addStretch()
-        for name, action in [("Undo", self.undo), ("Open", self.open_file),
-                             ("Save", self.save), ("WAV", lambda: self.export("wav")),
-                             ("MP4", lambda: self.export("mp4"))]:
-            button(top, name, action)
-        self.target = choice(top, ["This OS", "Windows x64"])
-        button(top, "Build executable", lambda: self.export("native"))
+        page.setContentsMargins(8, 6, 8, 4)
+        page.setSpacing(6)
+
         bar = row(page)
-        self.prompt = QLineEdit("12 seconds neon tunnel aurora orbit echo 120 BPM")
+        brand = QLabel("Dreamer")
+        brand.setObjectName("brand")
+        bar.addWidget(brand)
+        self.prompt = QLineEdit()
+        self.prompt.setPlaceholderText("Describe a demo, for example: 12 seconds neon tunnel aurora orbit echo 120 BPM")
         bar.addWidget(self.prompt, 1)
         self.engine = choice(bar, ["Keywords", "Ollama"])
         self.model = QLineEdit()
@@ -92,60 +90,93 @@ class Studio(QMainWindow):
         bar.addWidget(self.model)
         button(bar, "Compose", self.compose).setObjectName("accent")
         self.prompt.returnPressed.connect(self.compose)
-        workspace = row(page)
-        monitor = QVBoxLayout()
-        workspace.addLayout(monitor, 3)
-        self.image = QLabel()
-        self.image.setAlignment(Qt.AlignCenter)
-        self.image.setMinimumSize(480, 270)
-        self.image.setStyleSheet("background:#060611")
+        bar.addSpacing(18)
+        self.fields = {}
+        for key, width in (("seconds", 52), ("bpm", 52), ("seed", 92)):
+            bar.addWidget(QLabel(key))
+            entry = QLineEdit()
+            entry.setFixedWidth(width)
+            self.fields[key] = entry
+            bar.addWidget(entry)
+            entry.editingFinished.connect(self.settings_changed)
+        self.palette = choice(bar, dreamer.COLORS)
+        self.palette.activated.connect(lambda _: self.settings_changed())
+
+        split = QSplitter(Qt.Horizontal)
+        page.addWidget(split, 1)
+        left = QSplitter(Qt.Vertical)
+        left.setMinimumWidth(470)
+        split.addWidget(left)
+        monitor_panel = QWidget()
+        monitor = QVBoxLayout(monitor_panel)
+        monitor.setContentsMargins(0, 0, 0, 0)
+        monitor.setSpacing(4)
+        self.image = Viewport()
+        self.image.moved.connect(self.preview)
         monitor.addWidget(self.image, 1)
-        transport = row(monitor)
+        views = row(monitor)
+        self.quality = choice(views, PREVIEW)
+        self.quality.setToolTip("Preview quality")
+        self.quality.activated.connect(lambda _: self.preview())
+        button(views, "Final", lambda: self.show_block(None)).setToolTip("Show the finished picture (T)")
+        button(views, "Reset view", self.image.reset).setToolTip("Back to the authored camera")
+        button(views, "Set camera", self.apply_view).setToolTip("Write the current view into the camera block")
+        views.addStretch()
+        left.addWidget(monitor_panel)
+        self.inspector = Inspector()
+        self.inspector.edit.connect(self.param_edit)
+        self.inspector.message.connect(self.say)
+        left.addWidget(self.inspector)
+        left.setSizes([360, 440])
+        self.tabs = QTabWidget()
+        split.addWidget(self.tabs)
+        split.setSizes([500, 940])
+        split.setStretchFactor(1, 1)
+        self.left = left
+
+        blocks = QWidget()
+        workbench = QVBoxLayout(blocks)
+        workbench.setContentsMargins(0, 4, 0, 0)
+        workbench.setSpacing(4)
+        self.grid = BlockGrid()
+        self.grid.edit.connect(self.grid_edit)
+        self.grid.selected.connect(self.selection_changed)
+        self.grid.show_block.connect(self.show_block)
+        self.grid.message.connect(self.say)
+        self.grid.maximize.connect(self.maximize)
+        adders = row(workbench)
+        for number, category in enumerate(CATEGORIES, 1):
+            add = QPushButton(category.title())
+            add.setStyleSheet(f"border-bottom:3px solid {COLORS[category]}")
+            add.setToolTip(f"Add a {category} block at the cursor" + (f" ({number})" if number < 7 else ""))
+            add.setMenu(self.grid.fill(QMenu(add), category))
+            adders.addWidget(add)
+        adders.addStretch()
+        self.problem = QLabel()
+        self.problem.setObjectName("problem")
+        workbench.addWidget(self.problem)
+        area = QScrollArea()
+        area.setWidget(self.grid)
+        workbench.addWidget(area, 1)
+        self.tabs.addTab(blocks, "Blocks")
+
+        transport = row(page)
         self.play_button = button(transport, "Play", self.play)
+        self.play_button.setFixedWidth(72)
+        lanes = QVBoxLayout()
+        lanes.setSpacing(2)
+        transport.addLayout(lanes, 1)
         self.seek = QSlider(Qt.Horizontal)
         self.seek.valueChanged.connect(self.scrub)
-        transport.addWidget(self.seek, 1)
+        lanes.addWidget(self.seek)
+        self.strip = SceneStrip()
+        self.strip.seek.connect(lambda share: self.seek.setValue(share*self.seek.maximum()//1000))
+        lanes.addWidget(self.strip)
         self.clock = QLabel()
+        self.clock.setFixedWidth(110)
+        self.clock.setAlignment(Qt.AlignCenter)
         transport.addWidget(self.clock)
-        panel = QVBoxLayout()
-        workspace.addLayout(panel, 2)
-        source = row(panel)
-        source.addWidget(QLabel("Source"))
-        self.source = choice(source, dreamer.EFFECTS)
-        self.source.activated.connect(lambda _: self.update_source())
-        self.effect = choice(source, dreamer.OPERATORS)
-        button(source, "+ Operator", self.add_op)
-        self.stack = QListWidget()
-        self.stack.currentRowChanged.connect(self.pick_op)
-        panel.addWidget(self.stack)
-        tools = row(panel)
-        button(tools, "↑", lambda: self.move_op(-1))
-        button(tools, "↓", lambda: self.move_op(1))
-        button(tools, "Remove", lambda: self.move_op(0))
-        self.amount = QSlider(Qt.Horizontal)
-        self.amount.setRange(0, 100)
-        self.amount.valueChanged.connect(self.adjust)
-        tools.addWidget(self.amount)
-        settings = row(page)
-        self.fields = {}
-        for key in ("seconds", "bpm", "seed"):
-            settings.addWidget(QLabel(key.upper()))
-            entry = QLineEdit()
-            self.fields[key] = entry
-            settings.addWidget(entry)
-            entry.editingFinished.connect(self.settings_changed)
-        settings.addWidget(QLabel("PALETTE"))
-        self.palette = choice(settings, dreamer.COLORS)
-        self.palette.activated.connect(lambda _: self.settings_changed())
-        self.timeline = QHBoxLayout()
-        page.addLayout(self.timeline)
-        controls = row(page)
-        controls.addWidget(QLabel("TIMELINE"))
-        for label in ["+ Scene", "Duplicate", "← Move", "Move →", "Delete"]:
-            button(controls, label, lambda name=label: self.scene_action(name))
-        controls.addStretch()
-        self.tabs = QTabWidget()
-        page.addWidget(self.tabs)
+
         mix = QWidget()
         mixer = QVBoxLayout(mix)
         arrangement = row(mixer)
@@ -163,7 +194,7 @@ class Studio(QMainWindow):
             self.music[key] = entry
             line.addWidget(entry)
             entry.editingFinished.connect(self.music_changed)
-        self.tabs.addTab(mix, "Mixer & notes")
+        self.tabs.addTab(mix, "Mixer")
         self.instrument_editor = InstrumentEditor(self)
         self.tabs.addTab(self.instrument_editor, "Instruments")
         voice = QWidget()
@@ -205,35 +236,65 @@ class Studio(QMainWindow):
         self.timer.start(33)
         self.ready = True
         self.refresh()
-        self.select(0)
-        self.statusBar().showMessage("Local project • Ready")
+        self.seek.setValue(2000)
+        self.say("Local project • Ready")
+
+    def build_menus(self):
+        def menu(title, *entries):
+            target = self.menuBar().addMenu(title)
+            for entry in entries:
+                if entry is None:
+                    target.addSeparator()
+                    continue
+                label, run, *keys = entry
+                action = target.addAction(label)
+                if keys:
+                    action.setShortcut(keys[0])
+                action.triggered.connect(lambda _=False, run=run: run())
+
+        menu("File", ("New", self.new, QKeySequence.New), ("Open…", self.open_file, QKeySequence.Open),
+             ("Save…", self.save, QKeySequence.Save), None,
+             ("Export MP4…", lambda: self.export("mp4")), ("Export WAV…", lambda: self.export("wav")),
+             ("Build executable for this system…", lambda: self.export("native")),
+             ("Build Windows x64 executable…", lambda: self.export("native", "windows")), None,
+             ("Quit", self.close, QKeySequence.Quit))
+        menu("Edit", ("Undo", self.undo, QKeySequence.Undo), ("Redo", self.redo, QKeySequence.Redo))
+        menu("View", ("Final picture\tT", lambda: self.show_block(None)),
+             ("Show selected block\tS", lambda: self.grid.show_chosen()),
+             ("Reset camera view", lambda: self.image.reset()),
+             ("Set camera from view", self.apply_view), None,
+             ("Blocks full width\tTab", self.maximize), ("Bird's eye view\tY", lambda: self.grid.overview()))
+
+    def maximize(self):
+        self.left.setVisible(not self.left.isVisible())
+
+    def analyze(self):
+        project, self.error, self.fault = pages.analyze(self.page)
+        self.compiled = project
+        project = copy.deepcopy(project) if project else pages.fallback(self.page)
+        project.setdefault("score", score.default())
+        self.project = project
+
+    def say(self, text):
+        self.statusBar().showMessage(text)
+
+    def local_time(self):
+        slots = len(self.compiled["scenes"]) if self.compiled else 1
+        return self.seek.value()/1000 % (self.page["seconds"]/slots)
 
     def refresh(self):
         self.ready = False
         d = self.project
         self.setWindowTitle(f"Dreamer Studio   /   {self.path.name if self.path else 'Untitled'}"
-                            + (" *" if d != self.saved else ""))
+                            + (" *" if self.page != self.saved else ""))
         self.seek.setMaximum(d["seconds"]*1000-1)
         for key, entry in self.fields.items():
             entry.setText(str(d[key]))
         self.palette.setCurrentText(d["palette"])
-        while self.timeline.count():
-            old = self.timeline.takeAt(0).widget()
-            old.hide()
-            old.deleteLater()
-        # Keep a bounded strip even for 64-scene projects.
-        start = max(0, min(self.index-3, len(d["scenes"])-7))
-        for i, scene in enumerate(d["scenes"][start:start+7], start):
-            btn = button(self.timeline, f'{i+1}   {scene["source"]}', lambda n=i: self.select(n))
-            if i == self.index:
-                btn.setObjectName("accent")
-        self.source.setCurrentText(d["scenes"][self.index]["source"])
-        selected = self.op_index
-        self.stack.clear()
-        for op in self.ops:
-            self.stack.addItem(f'{op["type"].title()}     {op["amount"]}%')
-        self.stack.setCurrentRow(min(selected, len(self.ops)-1) if selected >= 0 else 0)
-        self.pick_op(self.stack.currentRow())
+        self.problem.setText(self.error)
+        self.grid.set_page(self.page, self.fault, self.shown)
+        self.inspector.show_selection(self.page, self.grid.chosen, self.local_time())
+        self.update_strip()
         music = d["score"]
         for key, entry in self.music.items():
             entry.setText(str(music["levels"][key]) if key in score.LEVELS else
@@ -259,32 +320,101 @@ class Studio(QMainWindow):
         self.ready = True
         self.preview()
 
-    def commit(self, project, index=None):
+    def set_page(self, new, key=None, chosen=None):
+        """Make new the current page. Quick edits with the same key share one undo step."""
+        if new != self.page:
+            self.stop()
+            now = time.monotonic()
+            if key is None or key != self.last_edit[0] or now - self.last_edit[1] > 1:
+                self.history = (self.history + [(self.page, set(self.grid.chosen))])[-100:]
+            self.last_edit = (key, now)
+            self.future = []
+            self.page = new
+            self.analyze()
+        if chosen is not None:
+            self.grid.chosen = set(chosen)
+        self.refresh()
+
+    def commit(self, project):
+        """Take over settings and sound edited outside the block grid."""
         try:
-            new = normalized(project)
+            dreamer.validate(project)
         except ValueError as exc:
             self.refresh()
-            self.statusBar().showMessage(str(exc))
+            self.say(str(exc))
             return False
-        if new == self.project and index is None:
-            return True
-        self.stop()
-        self.history.append((self.project, self.index))
-        self.history = self.history[-60:]
-        self.project = new
-        if index is not None:
-            self.index = index
-        self.refresh()
-        if index is not None:
-            self.select(index)
+        changes = {k: project[k] for k in document.SETTINGS}
+        if project["score"] != self.project["score"]:
+            changes["score"] = copy.deepcopy(project["score"])
+        self.set_page({**self.page, **changes})
         return True
 
-    def undo(self):
-        if self.history:
+    def grid_edit(self, new, chosen):
+        if len(new["blocks"]) != len(self.page["blocks"]) and self.shown is not None:
+            self.shown = None
+        self.set_page(new, chosen=chosen)
+
+    def param_edit(self, new, key):
+        self.set_page(new, key=key)
+
+    def selection_changed(self):
+        self.inspector.show_selection(self.page, self.grid.chosen, self.local_time())
+        self.update_strip()
+
+    def show_block(self, i):
+        self.shown = i
+        self.image.view = None
+        self.grid.set_page(self.page, self.fault, i)
+        self.preview()
+
+    def _restore(self, source, target):
+        if source:
             self.stop()
-            self.project, self.index = self.history.pop()
+            target.append((self.page, set(self.grid.chosen)))
+            self.page, chosen = source.pop()
+            self.shown, self.last_edit = None, (None, 0)
+            self.analyze()
+            self.grid.chosen = chosen
             self.refresh()
-            self.select(self.index)
+
+    def undo(self):
+        self._restore(self.history, self.future)
+
+    def redo(self):
+        self._restore(self.future, self.history)
+
+    def new(self):
+        self.path = None
+        self.shown = None
+        self.set_page(pages.new_page(), chosen=())
+
+    def apply_view(self):
+        """Write the free view into the camera block that is selected or feeds the picture."""
+        view = self.image.view
+        if not view:
+            self.say("Drag in the preview first")
+            return
+        blocks = self.page["blocks"]
+        cameras = [i for i in self.grid.chosen if blocks[i]["type"] == "camera"]
+        if not cameras:
+            inputs = document.connect(blocks)
+            renders = [i for i, b in enumerate(blocks) if b["type"] == "render"]
+            if self.shown in renders:
+                renders = [self.shown]
+            cameras = [n for i in renders[:1] for n in inputs[i] if blocks[n]["type"] == "camera"]
+        if not cameras:
+            self.say("Select a camera block, or connect one to the render block")
+            return
+        new = self.page
+        i = cameras[0]
+        for name in ("position", "target"):
+            stored = new["blocks"][i].get("params", {}).get(name)
+            value = view[name]
+            if isinstance(stored, dict):
+                value = pages.set_key(stored, self.local_time(), value)
+            new = pages.set_param(new, i, name, value)
+        self.image.view = None
+        self.set_page(new)
 
     def settings_changed(self):
         if not self.ready:
@@ -386,81 +516,45 @@ class Studio(QMainWindow):
             e = self.project["score"]["events"][self.events.currentRow()]
             self.seek.setValue(round(e["beat"]*60000/self.project["bpm"]))
 
-    def select(self, i):
-        self.stop()
-        self.index = i
-        self.seek.setValue(int((i+.5)*self.project["seconds"]*1000/len(self.project["scenes"])))
-        self.refresh()
-
-    def scene_action(self, action):
-        d = copy.deepcopy(self.project)
-        scenes, i = d["scenes"], self.index
-        if action == "Delete":
-            if len(scenes) == 1:
-                return
-            scenes.pop(i)
-            i = min(i, len(scenes)-1)
-        elif action in ("Duplicate", "+ Scene"):
-            scenes.insert(i+1, copy.deepcopy(scenes[i]) if action == "Duplicate"
-                          else dict(source="orbit", ops=[]))
-            i += 1
-        else:
-            dest = i + (1 if action == "Move →" else -1)
-            if not 0 <= dest < len(scenes):
-                return
-            scenes.insert(dest, scenes.pop(i))
-            i = dest
-        self.commit(d, i)
-
-    @property
-    def ops(self):
-        return self.project["scenes"][self.index]["ops"]
-
-    def update_source(self):
-        d = copy.deepcopy(self.project)
-        d["scenes"][self.index]["source"] = self.source.currentText()
-        d["scenes"][self.index].pop("world", None)
-        self.commit(d)
-
-    def pick_op(self, i):
-        self.op_index = i
-        self.amount.setEnabled(i >= 0)
-        if i >= 0:
-            self.amount.blockSignals(True)
-            self.amount.setValue(self.ops[i]["amount"])
-            self.amount.blockSignals(False)
-
-    def add_op(self):
-        kind = self.effect.currentText()
-        d = copy.deepcopy(self.project)
-        self.op_index = len(self.ops)
-        d["scenes"][self.index]["ops"].append(dict(type=kind, amount=dreamer.OPERATORS[kind]))
-        self.commit(d)
-
-    def move_op(self, step):
-        i = self.op_index
-        if i < 0 or not 0 <= i+step < len(self.ops):
-            return
-        d = copy.deepcopy(self.project)
-        ops = d["scenes"][self.index]["ops"]
-        item = ops.pop(i)
-        if step:
-            ops.insert(i+step, item)
-        self.op_index = i+step
-        self.commit(d)
-
-    def adjust(self, value):
-        if self.ready and self.op_index >= 0:
-            d = copy.deepcopy(self.project)
-            d["scenes"][self.index]["ops"][self.op_index]["amount"] = value
-            self.commit(d)
+    def update_strip(self):
+        names = []
+        if self.compiled:
+            names = [("3D" if s["source"] == "trace" else s["source"]) if isinstance(s, dict) else s
+                     for s in self.compiled["scenes"]]
+        keys = []
+        for i in self.grid.chosen if len(self.grid.chosen) == 1 else ():
+            for value in self.page["blocks"][i].get("params", {}).values():
+                if isinstance(value, dict):
+                    slot = self.page["seconds"]/max(1, len(names))
+                    start = int(self.seek.value()/1000/slot)*slot
+                    keys += [(start + t)/self.page["seconds"] for t, _ in value["keys"] if 0 <= t <= slot]
+        self.strip.set_state(names, self.seek.value()/max(1, self.seek.maximum()), keys)
 
     def preview(self):
-        t = self.seek.value()/1000
-        rgb = dreamer.frame(self.project, 480, 270, t)
-        image = QImage(rgb, 480, 270, 1440, QImage.Format_RGB888)
-        self.image.setPixmap(QPixmap.fromImage(image))
-        self.clock.setText(f'{t:.2f} / {self.project["seconds"]} s')
+        """Request a picture. It is drawn in the background, the newest request wins."""
+        self.wanted = True
+        self.clock.setText(f'{self.seek.value()/1000:.2f} / {self.page["seconds"]} s')
+        if self.drawing is None:
+            self.draw()
+
+    def draw(self):
+        self.wanted = False
+        width, height, samples = PREVIEW["Fast" if self.audio or self.image.last else self.quality.currentText()]
+        args = (self.page, self.compiled, self.shown, self.seek.value()/1000, width, height, samples,
+                self.image.view)
+        self.drawing = self.painter.submit(pages.render, *args), width, height
+
+    def collect(self):
+        future, width, height = self.drawing
+        self.drawing = None
+        try:
+            rgb, self.image.camera = future.result()
+            self.image.show_rgb(rgb, width, height)
+        except (ValueError, RuntimeError, OSError) as exc:
+            self.image.picture = self.image.camera = None
+            self.image.setText(str(exc))
+        if self.wanted:
+            self.draw()
 
     def scrub(self, ms):
         if self.ready:
@@ -468,12 +562,9 @@ class Studio(QMainWindow):
             self.position(ms)
 
     def position(self, ms):
-        index = ms*len(self.project["scenes"])//(1000*self.project["seconds"])
-        if self.index != index:
-            self.index = index
-            self.refresh()
-        else:
-            self.preview()
+        self.inspector.set_time(self.local_time())
+        self.update_strip()
+        self.preview()
 
     def stop(self):
         if self.audio:
@@ -486,6 +577,9 @@ class Studio(QMainWindow):
     def play(self):
         if self.audio:
             self.stop()
+            return
+        if not self.compiled:
+            self.say(self.error)
             return
         path = Path(self.temp.name)/"preview.wav"
         project = self.project
@@ -507,6 +601,8 @@ class Studio(QMainWindow):
         self.job = self.pool.submit(task), done
 
     def tick(self):
+        if self.drawing and self.drawing[0].done():
+            self.collect()
         if self.job and self.job[0].done():
             future, done = self.job
             self.job = None
@@ -535,21 +631,38 @@ class Studio(QMainWindow):
             self.replace(dreamer.plan(prompt))
 
     def replace(self, d):
-        if self.commit(d, 0):
-            self.path = None
-            self.refresh()
+        try:
+            new = document.from_project({"score": score.default(), **d})
+        except ValueError as exc:
+            self.say(str(exc))
+            return
+        self.path = None
+        self.shown = None
+        self.set_page(new, chosen=())
+
+    def load(self, name):
+        path = Path(name)
+        if path.suffix == ".dreamer":
+            new = document.load(path, draft=True)
+        else:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and "blocks" in data:
+                document.check_page(data)
+                new = data
+            else:
+                new = document.from_project(data)
+        self.shown = None
+        self.set_page(new, chosen=())
+        self.path, self.saved = path, new
+        self.prompt.clear()
+        self.image.view = None
+        self.refresh()
 
     def open_file(self):
         name, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Projects (*.dreamer *.json)")
         if name:
             try:
-                project = document.read_project(name)
-                if any(dreamer.stack(x)["source"] == "trace" for x in project["scenes"]):
-                    raise ValueError("Studio cannot edit 3D blocks yet. Use python -m dreamer.document unpack.")
-                if self.commit(project, 0):
-                    self.path, self.saved = Path(name), self.project
-                    self.prompt.clear()
-                    self.refresh()
+                self.load(name)
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, "Open project", str(exc))
 
@@ -558,19 +671,29 @@ class Studio(QMainWindow):
                                               "Dreamer (*.dreamer);;JSON (*.json)")
         if not name:
             return
+        try:
+            if name.endswith(".json"):
+                data = (json.dumps(self.page, indent=2) + "\n").encode()
+            else:
+                data = document.to_bytes(self.page, draft=True)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Save failed", str(exc))
+            return
         file = QSaveFile(name)
-        if name.endswith(".json"):
-            data = json.dumps(self.project, indent=2).encode()
-        else:
-            data = document.to_bytes(document.from_project(self.project))
         if not file.open(QIODevice.WriteOnly) or file.write(data) != len(data) or not file.commit():
             QMessageBox.warning(self, "Save failed", file.errorString())
             return
-        self.path, self.saved = Path(name), self.project
+        self.path, self.saved = Path(name), self.page
         self.refresh()
+        self.say(f"Saved, but not renderable yet: {self.error}" if self.error else f"Saved {name}")
 
-    def export(self, kind):
-        target = "windows" if self.target.currentIndex() else "host"
+    def export(self, kind, target="host"):
+        if not self.compiled:
+            self.say(self.error)
+            return
+        if kind == "native" and dreamer.video_only(self.project):
+            self.say("3D scenes render to video only, not to native players")
+            return
         ext = (".exe" if target == "windows" or sys.platform == "win32" else "") if kind == "native" else "."+kind
         name, _ = QFileDialog.getSaveFileName(self, "Export to a new file", "dreamer"+ext)
         if not name:
@@ -594,32 +717,43 @@ class Studio(QMainWindow):
             event.ignore()
             self.statusBar().showMessage("Wait for the current task to finish before closing")
             return
-        if self.project != self.saved and QMessageBox.question(
+        if self.page != self.saved and QMessageBox.question(
                 self, "Unsaved edits", "Close and discard unsaved changes?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             event.ignore()
             return
         self.stop()
+        self.timer.stop()
         self.pool.shutdown()
+        self.painter.shutdown()
         self.temp.cleanup()
         event.accept()
 
 
 STYLE = """
-QWidget {background:#15171e;color:#e3e5ef;font-size:13px}
-QLabel#brand {color:#bffc81;font-size:24px;font-weight:bold}
-QPushButton, QComboBox, QTabBar::tab {background:#292c38;border:1px solid #404452;
- padding:7px 10px;border-radius:4px}
-QPushButton:hover, QTabBar::tab:selected {border-color:#bffc81}
+QWidget {background:#1b1d23;color:#d9dbe4;font-size:13px}
+QMainWindow, QMenuBar, QStatusBar {background:#14161b}
+QMenuBar::item {padding:4px 10px}
+QMenuBar::item:selected, QMenu::item:selected {background:#3b4a63}
+QMenu {background:#22252d;border:1px solid #3a3e4a}
+QMenu::item {padding:5px 22px}
+QLabel#brand {color:#bffc81;font-size:18px;font-weight:bold;padding-right:8px}
+QLabel#problem {color:#ff8a8a}
+QPushButton, QComboBox {background:#2b2f39;border:1px solid #3d4250;padding:4px 10px;border-radius:3px}
+QPushButton:hover, QComboBox:hover {border-color:#bffc81}
+QPushButton:checked {background:#6a5a1e;border-color:#ffd75e}
 QPushButton#accent {background:#c2f887;color:#13200a;font-weight:bold}
-QLineEdit, QListWidget, QTableWidget {background:#101219;border:1px solid #343946;
- padding:6px;selection-background-color:#514681}
-QListWidget::item {padding:8px;background:#282840;margin:2px}
-QListWidget::item:selected {background:#514681}
-QHeaderView::section {background:#292c38;padding:5px}
-QSlider::groove:horizontal {height:4px;background:#434858}
-QSlider::handle:horizontal {background:#c2f887;width:14px;margin:-5px 0;border-radius:7px}
-QStatusBar {color:#a7acc1}
+QPushButton::menu-indicator {width:0}
+QTabWidget::pane {border:1px solid #2c303a}
+QTabBar::tab {background:#22252d;padding:5px 16px;border:1px solid #2c303a;border-bottom:none}
+QTabBar::tab:selected {background:#2f3440;color:#bffc81}
+QLineEdit, QTableWidget, QSpinBox, QDoubleSpinBox {background:#101217;border:1px solid #333844;
+ padding:3px;border-radius:2px;selection-background-color:#514681}
+QHeaderView::section {background:#2b2f39;padding:4px;border:none}
+QScrollArea {border:1px solid #2c303a}
+QSplitter::handle {background:#14161b}
+QSlider::groove:horizontal {height:4px;background:#3a3f4d}
+QSlider::handle:horizontal {background:#c2f887;width:12px;margin:-5px 0;border-radius:6px}
 """
 
 
@@ -627,11 +761,18 @@ def main():
     if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
         # External compilers and FFmpeg must use their own system libraries.
         os.environ["LD_LIBRARY_PATH"] = os.environ.get("LD_LIBRARY_PATH_ORIG", "")
+    if getattr(sys, "frozen", False):
+        bundled = Path(getattr(sys, "_MEIPASS", ".")) / "tracer"
+        if (bundled / cpp.NAME).exists():
+            os.environ.setdefault("DREAMER_BIN", str(bundled))
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     editor = Studio()
     editor.show()
     if "--smoke-test" in sys.argv:
+        world = dict(render={}, camera={}, sky={},
+                     objects=[dict(shape="sphere", params={}, material={}, steps=[])])
+        tracer.frame(world, 0, 32, 18, 1)
         QTimer.singleShot(300, editor.close)
     sys.exit(app.exec())

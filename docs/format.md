@@ -72,7 +72,7 @@ python -m dreamer.document unpack demos/welcome.dreamer page.json
 python -m dreamer.document pack page.json demos/welcome.dreamer --force
 ```
 
-Studio opens and saves `.dreamer` files without 3D blocks. Saving rebuilds the page as one column per scene, so hidden or bypassed blocks and a custom layout are lost.
+[Studio](studio.md) edits `.dreamer` files directly on this grid and keeps the layout.
 
 ## Check the result
 

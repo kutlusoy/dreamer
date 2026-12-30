@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -8,59 +9,118 @@ from unittest.mock import patch
 
 @unittest.skipUnless(importlib.util.find_spec("PySide6"), "Install desktop-requirements.txt")
 class DesktopTests(unittest.TestCase):
-    def test_edit_save_reopen(self):
+    def setUp(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from dreamer import studio
-        app = studio.QApplication.instance() or studio.QApplication([])
+        self.studio = studio
+        self.app = studio.QApplication.instance() or studio.QApplication([])
+        self.window = studio.Studio()
+        self.window.show()
+        self.app.processEvents()
+
+    def tearDown(self):
+        self.settle()
+        self.window.saved = self.window.page
+        self.assertTrue(self.window.close())
+
+    def settle(self):
+        for _ in range(400):
+            self.app.processEvents()
+            self.window.tick()
+            if self.window.drawing is None and not self.window.wanted:
+                return
+            time.sleep(.02)
+
+    def click(self, x, y, **options):
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        w, h = self.window.grid.cell
+        QTest.mouseClick(self.window.grid, options.pop("button", Qt.LeftButton),
+                         pos=QPoint(x*w + w//2, y*h + h//2), **options)
+
+    def key(self, key):
+        from PySide6.QtTest import QTest
+        QTest.keyClick(self.window.grid, key)
+
+    def test_build_blocks_and_reopen(self):
+        from PySide6.QtCore import Qt
+        s = self.window
+        s.new()
+        self.assertEqual([b["type"] for b in s.page["blocks"]], ["tunnel", "timeline"])
+        self.click(2, 2)
+        self.assertEqual(s.grid.chosen, {1})
+        self.key(Qt.Key_Down)
+        self.assertEqual(s.page["blocks"][1]["y"], 3)
+        self.click(2, 2)
+        self.assertEqual(s.grid.cursor, (2, 2))
+        s.grid.add("mirror")
+        self.assertEqual(s.error, "")
+        mirror = s.grid.chosen.copy()
+        s.inspector.fields["amount"][0].setValue(30)
+        self.assertEqual(s.page["blocks"][min(mirror)]["params"], dict(amount=30))
+        self.key(Qt.Key_B)
+        self.assertTrue(s.page["blocks"][min(mirror)]["bypass"])
+        s.undo()
+        self.assertNotIn("bypass", s.page["blocks"][min(mirror)])
+        s.redo()
+        self.assertTrue(s.page["blocks"][min(mirror)]["bypass"])
+        self.key(Qt.Key_Delete)
+        self.assertIn("inputs", s.error)
+        s.undo()
         with tempfile.TemporaryDirectory() as tmp, patch("socket.socket", side_effect=AssertionError):
-            s = studio.Studio()
-            s.show()
-            app.processEvents()
-            self.assertEqual(s.seek.value(), 2000)
-            s.prompt.setText('2 seconds tunnel orbit sing "Dream"')
-            s.compose()
-            s.add_op()
-            s.amount.setValue(32)
-            self.assertEqual(s.ops[0]["amount"], 32)
-            s.scene_action("Duplicate")
-            s.undo()
-            self.assertEqual(len(s.project["scenes"]), 2)
-            s.events.item(0, 4).setText("63")
-            self.assertEqual(s.project["score"]["events"][0]["note"], 63)
-            s.events.setCurrentCell(0, 1)
-            s.cast.setCurrentText("choir")
-            s.revoice()
-            self.assertEqual(s.events.rowCount(), 4)
-            self.assertEqual(s.events.cellWidget(0, 6).currentText(), "bass")
-            s.events.item(0, 5).setText("42")
-            self.assertEqual(s.project["score"]["events"][0]["level"], 42)
-            s.undo()
-            self.assertEqual(s.project["score"]["events"][0]["level"], 50)
-            s.style_preset.setCurrentText("baroque")
-            s.apply_style()
-            self.assertEqual(s.project["score"]["style"], "baroque")
-            s.change_nuance(0, "piano")
-            self.assertEqual(s.events.cellWidget(0, 7).currentText(), "piano")
-            s.cast.setCurrentText("custom")
-            for key, action in s.sections.items():
-                action.setChecked(key in ("baritone", "alto"))
-            s.add_event()
-            self.assertEqual([e["voice"] for e in s.project["score"]["events"][-2:]], ["baritone", "alto"])
-            editor = s.instrument_editor
-            editor.family.setCurrentText("Strings")
-            editor.instrument.setCurrentText("violin")
-            editor.add()
-            editor.insert()
-            editor.notes.item(0, 2).setText("69")
-            editor.fields["pan"].setValue(-25)
-            track = s.project["score"]["tracks"][0]
-            self.assertEqual((track["instrument"], track["notes"][0][2], track["pan"]), ("violin",69,-25))
             name = str(Path(tmp)/"edit.dreamer")
-            with patch.object(studio.QFileDialog, "getSaveFileName", return_value=(name, "")):
+            with patch.object(self.studio.QFileDialog, "getSaveFileName", return_value=(name, "")):
                 s.save()
-            s.scene_action("Delete")
-            with patch.object(studio.QFileDialog, "getOpenFileName", return_value=(name, "")):
-                s.open_file()
-            from dreamer import document
-            self.assertEqual(s.project, document.read_project(name))
-            self.assertTrue(s.close())
+            saved = s.page
+            s.new()
+            s.load(name)
+            self.assertEqual(s.page, saved)
+
+    def test_3d_keys_and_camera(self):
+        s = self.window
+        s.load("samples/orrery/orrery.dreamer")
+        kinds = {b["type"]: i for i, b in enumerate(s.page["blocks"])}
+        s.grid.select({kinds["camera"]})
+        table = s.inspector.fields["position:keys"]
+        self.assertEqual(table.rowCount(), 2)
+        s.seek.setValue(8000)
+        s.inspector.add_key("position")
+        self.assertEqual(len(s.page["blocks"][kinds["camera"]]["params"]["position"]["keys"]), 3)
+        s.show_block(kinds["sphere"])
+        self.settle()
+        self.assertIsNotNone(s.image.camera)
+        s.show_block(None)
+        self.settle()
+        s.image.turn(yaw=.5)
+        view = s.image.view
+        s.apply_view()
+        stored = s.page["blocks"][kinds["camera"]]["params"]
+        self.assertEqual(stored["target"], view["target"])
+        self.assertEqual(len(stored["position"]["keys"]), 3)
+
+    def test_sound_edits_stay_on_the_page(self):
+        s = self.window
+        s.prompt.setText('2 seconds tunnel orbit sing "Dream"')
+        s.compose()
+        blocks = s.page["blocks"]
+        s.events.item(0, 4).setText("63")
+        self.assertEqual(s.page["score"]["events"][0]["note"], 63)
+        s.events.setCurrentCell(0, 1)
+        s.cast.setCurrentText("choir")
+        s.revoice()
+        self.assertEqual(s.events.rowCount(), 4)
+        s.style_preset.setCurrentText("baroque")
+        s.apply_style()
+        self.assertEqual(s.page["score"]["style"], "baroque")
+        editor = s.instrument_editor
+        editor.family.setCurrentText("Strings")
+        editor.instrument.setCurrentText("violin")
+        editor.add()
+        editor.insert()
+        editor.notes.item(0, 2).setText("69")
+        self.assertEqual(s.page["score"]["tracks"][0]["notes"][0][2], 69)
+        self.assertEqual(s.page["blocks"], blocks)
+
+
+if __name__ == "__main__":
+    unittest.main()

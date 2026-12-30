@@ -110,8 +110,8 @@ def _evaluate(i, block, spec, inputs):
     return "timeline", [value for _, value in inputs]
 
 
-def compile_document(document):
-    """Turn a page of blocks into a project for the renderer."""
+def check_page(document):
+    """Fields and blocks are well formed. The wiring may still be incomplete."""
     if not isinstance(document, dict) or set(document) - {"score"} != {"format", "blocks", *SETTINGS}:
         raise ValueError("Expected format, seconds, bpm, seed, palette, blocks and optional score")
     if type(document["format"]) is not int or document["format"] != FORMAT:
@@ -122,13 +122,18 @@ def compile_document(document):
     catalogue = operators.catalogue()
     for i, block in enumerate(blocks):
         _check_block(i, block, catalogue)
+
+
+def evaluate(blocks, only=None):
+    """Outputs of all active blocks, or of those in only, and the scenes of the timeline."""
+    catalogue = operators.catalogue()
     inputs = connect(blocks)
     values = {}
     scenes = None
     total = 0
     for i in sorted(range(len(blocks)), key=lambda n: blocks[n]["y"]):
         block = blocks[i]
-        if block.get("hidden") or block.get("bypass"):
+        if block.get("hidden") or block.get("bypass") or only is not None and i not in only:
             continue
         spec = catalogue[block["type"]]
         low, high = spec["inputs"]
@@ -148,6 +153,13 @@ def compile_document(document):
             scenes = value
         else:
             raise ValueError("A page allows only one timeline")
+    return values, scenes
+
+
+def compile_document(document):
+    """Turn a page of blocks into a project for the renderer."""
+    check_page(document)
+    _, scenes = evaluate(document["blocks"])
     if scenes is None:
         raise ValueError("A page needs one visible timeline")
     project = {k: document[k] for k in (*SETTINGS, "score") if k in document}
@@ -156,7 +168,8 @@ def compile_document(document):
     return project
 
 
-def load(path):
+def load(path, draft=False):
+    """Read a .dreamer file. A draft may have incomplete wiring."""
     try:
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
@@ -165,12 +178,12 @@ def load(path):
             document = json.loads(archive.read(ENTRY))
     except zipfile.BadZipFile as exc:
         raise ValueError(f"Not a .dreamer file: {path}") from exc
-    compile_document(document)
+    (check_page if draft else compile_document)(document)
     return document
 
 
-def to_bytes(document):
-    compile_document(document)
+def to_bytes(document, draft=False):
+    (check_page if draft else compile_document)(document)
     text = json.dumps(document, indent=2) + "\n"
     if len(text.encode()) > LIMIT:
         raise ValueError("Project is too large")

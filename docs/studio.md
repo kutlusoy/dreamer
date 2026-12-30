@@ -13,16 +13,50 @@ python studio.py
 
 Install FFmpeg with ffplay for audio preview and libx264 and AAC for MP4. Put ffmpeg, ffplay and ffprobe on PATH. Native export needs a compiler as described below. Packaged editors include Python, Qt and NumPy. Install the external media tools and compiler separately. For packaged Windows export, put zig.exe on PATH.
 
-## Edit a project
+## The window
 
-1. Choose **Open** for an existing project or enter keywords such as `12 seconds ice orbit tunnel mirror echo 120 BPM` and click **Compose**. This replaces the current timeline. Undo restores the previous project.
-2. Select a scene in the timeline. Change its source, add operators and adjust their strength from 0 to 100. The arrows change processing order. Duplicate a scene to try a variation.
-3. Scrub or play from the current position. A playback timer drives the 480×270 preview, which can skip frames on slower machines. Select the far left of the scrubber to start at zero.
-4. **Save** writes the editable project to disk. **MP4** renders the current project at 720p and 30 fps. For other resolutions use the CLI with the saved file.
+The top left shows the picture, below it the parameters of the selected block. The large page on the right holds the blocks. The other tabs edit the sound, the bar at the bottom is the timeline.
 
-Studio uses a linear stack per scene. Mirror reflects the left half, echo blends a horizontally shifted copy, invert reverses colors, and scanlines darken alternate rows. The keyword parser applies named operators to all scenes in prompt order. For different effects per scene, edit the stacks or ask an agent to write them.
+A block reads the blocks in the row directly above that overlap it, from left to right. The `timeline` block plays its inputs one after the other. **Open** reads and **Save** writes `.dreamer` files with the page exactly as arranged, 3D scenes included. An unfinished page can be saved too, the message above the page names what is missing and the block is outlined in red.
+
+## Blocks
+
+| Action | Mouse or key |
+| --- | --- |
+| Add a block at the cursor | A or double click, 1 to 6 for one category, or the coloured buttons |
+| Select | Click, Shift click toggles, drag on empty space for a frame |
+| Move | Drag or arrow keys |
+| Change the width | Right drag, or drag the right edge |
+| Duplicate | Ctrl drag or Ctrl+D |
+| Cut, copy, paste, delete | X, C, V, Delete |
+| Bypass, hide | B, H |
+| Show this block in the picture | S or double click |
+| Show the finished picture | T |
+| Previously shown block | Backspace |
+| Select the inputs | I |
+| Scroll, zoom | Middle drag, Ctrl wheel |
+| Zoomed out view | Y |
+| Page over the full width | Tab |
+
+Undo is Ctrl+Z, redo Ctrl+Shift+Z or Ctrl+Y as usual for your system.
+
+## Parameters and animation
+
+Select one block to edit its values. **×** restores a default. Colours have a picker. **~** animates a value: it gets a table of keyframes, and changing the value afterwards sets a key at the playhead. **linear** switches off the easing, **loop s** repeats the keys. Key times count from the start of the scene.
+
+## Preview and camera
+
+Showing a shape, material or move block renders just those shapes with an automatic camera. Camera and sky blocks show the picture of their render block. In a 3D picture drag to orbit, right drag to pan and use the wheel to zoom. This free view is not saved until **Set camera** writes it into the camera block, as a key if the camera is animated.
+
+**Fast**, **Draft** and **Standard** set the preview quality. Playback and dragging always use Fast. 3D previews and exports need g++ when Studio runs from source, packaged editors bring the compiled tracer.
+
+## Play and export
+
+Scrub or play from the timeline. **File** exports MP4 at 1280×720 and 30 fps, WAV, or an executable. Executables are not available for 3D scenes. For other sizes use the command line.
 
 ## Compose a music video from one prompt
+
+Type a description into the field at the top and click **Compose**. This replaces the page, Undo brings the old one back. Without a model the keyword composer understands lines such as `12 seconds ice orbit tunnel mirror echo 120 BPM`.
 
 For free-form descriptions, start Ollama on this computer with a locally installed text model. In Studio select **Ollama**, enter the model name exactly as listed by `ollama list`, and click **Compose**. Try this prompt.
 
@@ -36,7 +70,7 @@ Without a model, select **Keywords** and enter this exact example using straight
 8 seconds ice orbit aurora 120 BPM say "Welcome to Dreamer" sing "We are the dreamers"
 ```
 
-Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.dreamer](../examples/song.dreamer). The **Mixer & notes** and **Vocal sequencer** panels lets you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
+Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.dreamer](../examples/song.dreamer). The **Mixer** and **Vocal sequencer** tabs let you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
 
 ### Solo, duet and choir
 
@@ -48,6 +82,6 @@ Open [ensemble.dreamer](../examples/ensemble.dreamer) to hear two spoken lines (
 
 In **Vocal sequencer**, choose a preset and use **+ Voice at playhead** or select one note and click **Revoice selected**. Each generated part has its own row. Edit Voice, MIDI, Level %, English text, Beat and Length independently. The duet places a second note five semitones below the lead. See [choir profiles and musical styles](choir.md) for individual registers, custom ensembles and the Nuance menu. Overlapping parts are mixed before native compression, so adding parts within the same active seconds costs little extra file space. Older projects default to the female voice at 100% event level.
 
-**Voice requirements**. Use an FFmpeg build with the `flite` filter and voices `slt` (female) and `rms` (male). Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set voice to 0 for instrumental playback without Flite.
+**Voice requirements**. Use an FFmpeg build with the `flite` filter and voices `slt` (female) and `rms` (male). Check `ffmpeg -filters` for flite. English speech feeds a digital vocoder for robotic singing. Set the voice level to 0 for instrumental playback without Flite.
 
 Save the project to keep everything editable. WAV exports the stereo mix. MP4 combines the same mix with the visuals. You can reopen it without the original AI model.
