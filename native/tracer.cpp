@@ -53,6 +53,8 @@ struct Object {
     V a, b, c, p, color, color2;
     V ia, ib, ic, lo, hi;
     std::vector<int> parts;
+    int map = -1, height = -1;
+    float bump = 0;
     V local(V d) const { return {dot(ia, d), dot(ib, d), dot(ic, d)}; }
     V normal(V n) const { return unit(ia*n.x + ib*n.y + ic*n.z); }
 };
@@ -258,6 +260,66 @@ float value_noise(V p) {
     return v;
 }
 
+struct Image {
+    int size = 0;
+    std::vector<unsigned char> rgb;
+
+    V texel(int x, int y) const {
+        const unsigned char* c = &rgb[3*(((y % size + size) % size)*size + (x % size + size) % size)];
+        return V{float(c[0]), float(c[1]), float(c[2])}*(1.f/255);
+    }
+
+    V at(float u, float v) const {
+        float x = u*size - 0.5f, y = v*size - 0.5f;
+        int i = int(std::floor(x)), j = int(std::floor(y));
+        float fx = x-i, fy = y-j;
+        return mix(mix(texel(i, j), texel(i+1, j), fx), mix(texel(i, j+1), texel(i+1, j+1), fx), fy);
+    }
+};
+
+std::vector<Image> images;
+
+// Textures are projected along the object's own axes and blended by the normal, so they move with it.
+void frame_of(const Object& s, V (&axis)[3], V& origin) {
+    if (s.shape == LIMB) {
+        axis[0] = {1, 0, 0}; axis[1] = {0, 1, 0}; axis[2] = {0, 0, 1};
+        origin = {0, 0, 0};
+        return;
+    }
+    axis[0] = unit(s.a); axis[1] = unit(s.b); axis[2] = unit(s.c);
+    origin = s.p;
+}
+
+V textured(const Object& s, V p, V& n) {
+    V axis[3], origin;
+    frame_of(s, axis, origin);
+    V d = p-origin;
+    float q[3], w[3], total = 0;
+    for (int k = 0; k < 3; k++) {
+        q[k] = dot(d, axis[k])/s.scale;
+        float c = dot(n, axis[k]);
+        w[k] = c*c*c*c;
+        total += w[k];
+    }
+    V color, slope;
+    const int across[3] = {2, 0, 0}, down[3] = {1, 2, 1};
+    for (int k = 0; k < 3; k++) {
+        float weight = w[k]/total;
+        if (weight < 0.01f) continue;
+        float u = q[across[k]], v = -q[down[k]];
+        if (s.map >= 0) color = color + images[s.map].at(u, v)*weight;
+        if (s.height >= 0) {
+            const Image& h = images[s.height];
+            float e = 1.f/h.size;
+            auto level = [&](float a, float b) { V c = h.at(a, b); return (c.x+c.y+c.z)/3; };
+            float du = level(u+e, v) - level(u-e, v), dv = level(u, v+e) - level(u, v-e);
+            slope = slope + (axis[across[k]]*du - axis[down[k]]*dv)*weight;
+        }
+    }
+    if (s.height >= 0) n = unit(n - (slope - n*dot(slope, n))*(s.bump*2));
+    return color;
+}
+
 V albedo(const Object& s, V p) {
     if (!s.pattern) return s.color;
     V q = p*(1/s.scale);
@@ -341,6 +403,10 @@ V radiance(V o, V d, int bounces, Random& rng, Guide& guide) {
         }
         Object s = hit.part >= 0 ? limbs[hit.part] : objects[hit.id];
         V p = o + d*hit.t, base = albedo(s, p);
+        if (s.map >= 0 || s.height >= 0) {
+            V painted = textured(s, p, hit.n);
+            if (s.map >= 0) base = painted;
+        }
         bool mirror = s.glass > 0.5f || (s.metal > 0.5f && s.rough < 0.08f);
         if (depth == 0) {
             guide.first = hit.t;
@@ -604,6 +670,9 @@ unsigned char encode(float x) {
 }
 
 int main() {
+#ifdef _WIN32
+    _setmode(0, _O_BINARY);
+#endif
     int width, height, samples, bounces, count;
     uint64_t seed;
     V eye, target;
@@ -620,7 +689,7 @@ int main() {
     for (int i = 0; i < count; i++) {
         Object s{};
         std::cin >> s.shape >> s.tube >> s.a >> s.b >> s.c >> s.p >> s.color >> s.color2
-                 >> s.rough >> s.metal >> s.glass >> s.ior >> s.emit >> s.pattern >> s.scale >> s.wet >> s.steady;
+                 >> s.rough >> s.metal >> s.glass >> s.ior >> s.emit >> s.pattern >> s.scale >> s.wet >> s.steady >> s.map >> s.height >> s.bump;
         if (std::cin && s.shape == LIMB) {
             float radius = std::max(s.c.x, s.c.y) + s.c.z*0.25f;
             s.lo = lower(s.a, s.b) - V{radius, radius, radius};
@@ -647,6 +716,22 @@ int main() {
         else order.push_back(index);
         if (s.emit > 0 && s.shape == SPHERE && s.pattern != 4) lamps.push_back(index);
     }
+    int pictures = 0;
+    std::cin >> pictures;
+    if (!std::cin || pictures < 0 || pictures > 512) return 1;
+    images.resize(pictures);
+    for (Image& image : images) {
+        std::cin >> image.size;
+        if (!std::cin || image.size < 1 || image.size > 4096) return 1;
+        std::cin.get();
+        image.rgb.resize(size_t(image.size)*image.size*3);
+        std::cin.read(reinterpret_cast<char*>(image.rgb.data()), std::streamsize(image.rgb.size()));
+    }
+    if (!std::cin) return 1;
+    for (const Object& o : objects)
+        if (o.map >= pictures || o.height >= pictures) return 1;
+    for (const Object& o : limbs)
+        if (o.map >= pictures || o.height >= pictures) return 1;
     for (auto& entry : bodies) {
         Object group{};
         group.shape = BODY;

@@ -23,7 +23,7 @@ A block reads the blocks in the row directly above that overlap it, from left to
 
 | Action | Mouse or key |
 | --- | --- |
-| Add a block at the cursor | A or double click, 1 to 6 for one category, or the coloured buttons |
+| Add a block at the cursor | A or double click, 1 to 7 for one category, or the coloured buttons |
 | Select | Click, Shift click toggles, drag on empty space for a frame |
 | Move | Drag or arrow keys |
 | Change the width | Right drag, or drag the right edge |
@@ -39,6 +39,10 @@ A block reads the blocks in the row directly above that overlap it, from left to
 | Page over the full width | Tab |
 
 Undo is Ctrl+Z, redo Ctrl+Shift+Z or Ctrl+Y as usual for your system.
+
+## Textures
+
+The **Texture** button (key 3) adds bitmap blocks. Showing one (S) draws the bitmap flat in the picture. Put it next to the shapes above a `material` block to paint them.
 
 ## Parameters and animation
 

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBo
 
 from dreamer import operators, page as pages, tracer
 
-COLOR_PARAMS = {"color", "color2", "sun_color", "zenith", "horizon"}
+COLOR_PARAMS = {"color", "color0", "color1", "joint", "color2", "sun_color", "zenith", "horizon"}
 
 
 def _spin(spec):

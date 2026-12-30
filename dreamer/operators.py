@@ -1,6 +1,6 @@
 """Catalogue of the blocks a .dreamer page can use."""
 import dreamer
-from dreamer import tracer
+from dreamer import textures, tracer
 
 MAX_INPUTS = 64
 
@@ -38,10 +38,12 @@ def catalogue():
         amount = dict(type="int", min=0, max=100, default=dreamer.OPERATORS[name],
                       description="Strength in percent.")
         result[name] = _operator("effect", text, (1, 1), dict(amount=amount))
+    for name, (inputs, text, params) in textures.OPERATORS.items():
+        result[name] = _operator("texture", text, inputs, params, "bitmap")
     for name, text in _SHAPES.items():
         result[name] = _operator("shape", text, params=tracer.PARAMS["shape"][name], output="object")
     for name, inputs, text, output in (
-            ("material", (1, MAX_INPUTS), "Surface of all shapes coming in. The last material wins.", "object"),
+            ("material", (1, MAX_INPUTS), "Surface of all shapes coming in. A first texture gives the color, a second one the bumps.", "object"),
             ("move", (1, MAX_INPUTS), "Move, turn or scale the shapes coming in.", "object"),
             ("repeat", (1, MAX_INPUTS), "Copy the shapes coming in along a line, circle or spiral.", "object"),
             ("camera", (0, 0), "Viewpoint of a render block.", "camera"),

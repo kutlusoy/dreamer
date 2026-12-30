@@ -24,7 +24,9 @@ class DesktopTests(unittest.TestCase):
         self.assertTrue(self.window.close())
 
     def settle(self):
-        for _ in range(400):
+        # The first 3D picture compiles the tracer.
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
             self.app.processEvents()
             self.window.tick()
             if self.window.drawing is None and not self.window.wanted:
@@ -89,6 +91,11 @@ class DesktopTests(unittest.TestCase):
         s.show_block(kinds["sphere"])
         self.settle()
         self.assertIsNotNone(s.image.camera)
+        s.grid.cursor = (30, 0)
+        s.grid.add("perlin")
+        s.show_block(len(s.page["blocks"]) - 1)
+        self.settle()
+        self.assertIsNotNone(s.image.picture)
         s.show_block(None)
         self.settle()
         s.image.turn(yaw=.5)

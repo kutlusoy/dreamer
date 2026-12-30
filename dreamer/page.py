@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 import dreamer
-from dreamer import document, operators, score, tracer
+from dreamer import document, operators, score, textures, tracer
 from dreamer.engine import apply_ops
 
 LIMIT = 65535
@@ -194,6 +194,16 @@ def orbit(camera, yaw=0, pitch=0, zoom=1, pan_x=0, pan_y=0):
     return {**camera, "position": _round(target + offset), "target": _round(target)}
 
 
+def _flat_view(image, width, height):
+    """The texture as a square in the middle of the preview."""
+    side = min(width, height)
+    pick = np.arange(side)*image.shape[0]//side
+    canvas = np.full((height, width, 3), 24, "uint8")
+    top, left = (height - side)//2, (width - side)//2
+    canvas[top:top + side, left:left + side] = image[pick][:, pick]
+    return canvas.tobytes()
+
+
 def render(page, project, shown, time, width, height, samples, view=None):
     """One preview picture as RGB bytes and the camera that took it, if it is 3D."""
     slot = page["seconds"]/len(project["scenes"]) if project else page["seconds"]
@@ -207,6 +217,8 @@ def render(page, project, shown, time, width, height, samples, view=None):
     else:
         kind, value = output(page, shown)
         ops = []
+        if kind == "bitmap":
+            return _flat_view(textures.pixels(value), width, height), None
         if kind == "picture" and value["source"] != "trace":
             single = {**fallback(page), "scenes": [value]}
             moment = min(max(time % slot, .5), page["seconds"] - .5)

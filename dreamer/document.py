@@ -90,6 +90,18 @@ def _evaluate(i, block, spec, inputs):
         return "object", [dict(shape=kind, params=params, material={}, steps=[])]
     if kind in ("camera", "sky"):
         return kind, params
+    if spec["category"] == "texture":
+        if any(k != "bitmap" for k, _ in inputs):
+            raise ValueError(f"Block {i}: {kind} reads texture blocks only")
+        return "bitmap", dict(type=kind, params=params, inputs=[value for _, value in inputs])
+    if kind == "material":
+        bitmaps = [value for k, value in inputs if k == "bitmap"]
+        rest = [(k, value) for k, value in inputs if k != "bitmap"]
+        if len(bitmaps) > 2 or not rest or any(k != "object" for k, _ in rest):
+            raise ValueError(f"Block {i}: material reads shapes and up to two textures")
+        extra = dict(zip(("texture", "height"), bitmaps))
+        return "object", [dict({k: v for k, v in shape.items() if k not in ("texture", "height")},
+                               material=params, **extra) for _, value in rest for shape in value]
     if kind == "render":
         return "picture", dict(source="trace", world=_world(i, params, inputs), ops=[])
     expected = "object" if spec["category"] == "modify" else "picture"
@@ -97,8 +109,6 @@ def _evaluate(i, block, spec, inputs):
         raise ValueError(f"Block {i}: {kind} reads {expected} blocks only")
     if spec["category"] == "modify":
         shapes = [shape for _, value in inputs for shape in value]
-        if kind == "material":
-            return "object", [dict(shape, material=params) for shape in shapes]
         step = dict(type=kind, params=params)
         return "object", [dict(shape, steps=shape["steps"] + [step]) for shape in shapes]
     if spec["category"] == "source":

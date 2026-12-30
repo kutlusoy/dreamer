@@ -49,6 +49,12 @@ Numbers and vectors marked `animatable` accept keys in place of a value. Times a
 
 The [samples](../samples/README.md) are complete examples. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--quality draft` first. 3D scenes export to video only, not to native players.
 
+## Textures
+
+Texture blocks make bitmaps: `flat`, `gradient`, `perlin`, `cell` and `bricks` create one, `blur`, `color`, `hscb`, `rotozoom`, `twirl`, `distort`, `normals`, `merge` and `mask` change or combine them. They follow the operators of Werkkzeug3 and all of them tile.
+
+A `material` block reads shapes and textures from the row above. The first texture from the left gives the color, a second one raises bumps by its brightness, `bump` sets how strong. `pattern_scale` is the size of one tile in units. The texture moves with its shape.
+
 ## Figures
 
 `limb` blocks build characters and creatures. Each is a tapered bone from `start` to `end`. All limbs with the same `body` number melt into one smooth skin, `blend` sets how softly. Every limb keeps its own material, so one skin can carry skin, cloth and shoes. Animate the joints with keys. The runner in [Switchback Neon](../samples/switchback-neon/switchback-neon.dreamer) is built this way.

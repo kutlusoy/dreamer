@@ -148,7 +148,7 @@ class Studio(QMainWindow):
         for number, category in enumerate(CATEGORIES, 1):
             add = QPushButton(category.title())
             add.setStyleSheet(f"border-bottom:3px solid {COLORS[category]}")
-            add.setToolTip(f"Add a {category} block at the cursor" + (f" ({number})" if number < 7 else ""))
+            add.setToolTip(f"Add a {category} block at the cursor" + (f" ({number})" if number <= 7 else ""))
             add.setMenu(self.grid.fill(QMenu(add), category))
             adders.addWidget(add)
         adders.addStretch()

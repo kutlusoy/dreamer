@@ -8,9 +8,9 @@ from PySide6.QtWidgets import QMenu, QScrollArea, QWidget
 
 from dreamer import document, operators, page as pages
 
-COLORS = dict(source="#2f6f8f", effect="#5b4a8a", shape="#3f7a4a", modify="#8a6a2f",
+COLORS = dict(source="#2f6f8f", effect="#5b4a8a", texture="#1f7a72", shape="#3f7a4a", modify="#8a6a2f",
               scene="#80505f", render="#9a3f3f", timeline="#55606f")
-CATEGORIES = ("source", "effect", "shape", "modify", "scene", "render", "timeline")
+CATEGORIES = ("source", "effect", "texture", "shape", "modify", "scene", "render", "timeline")
 
 
 class BlockGrid(QWidget):

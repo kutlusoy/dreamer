@@ -1,11 +1,12 @@
 """Path traced 3D scenes: parameters, animation and the call into native/tracer.cpp."""
 import bisect
+import json
 import math
 import subprocess
 
 import numpy as np
 
-from dreamer import cpp
+from dreamer import cpp, textures
 
 SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb"]
 PATTERNS = ["none", "checker", "noise", "stripes", "windows"]
@@ -53,6 +54,7 @@ PARAMS = {
         metallic=_number(0, 0, 1, "1 for metals."),
         glass=_number(0, 0, 1, "1 for clear material."),
         ior=_number(1.45, 1, 2.5, "Index of refraction."),
+        bump=_number(1, 0, 10, "Strength of the bumps from a second texture."),
         emission=_number(0, 0, 100, "Light given off. Emissive spheres light the scene best. "
                                     "With pattern windows it lights the panes in color2."),
         wet=_number(0, 0, 1, "Puddles and a darker surface, for streets."),
@@ -138,12 +140,15 @@ def validate(world):
         raise ValueError(f"A 3D scene needs 1 to {MAX_OBJECTS} shapes")
     total = 0
     for item in objects:
-        if (not isinstance(item, dict) or set(item) != {"shape", "params", "material", "steps"}
+        if (not isinstance(item, dict) or set(item) - {"texture", "height"} != {"shape", "params", "material", "steps"}
                 or item["shape"] not in SHAPES or not isinstance(item["steps"], list)
                 or len(item["steps"]) > 32):
             raise ValueError("Invalid shape")
         check_params(item["params"], PARAMS["shape"][item["shape"]], item["shape"])
         check_params(item["material"], PARAMS["material"], "material")
+        for key in ("texture", "height"):
+            if key in item:
+                textures.validate(item[key])
         copies = 1
         for step in item["steps"]:
             if not isinstance(step, dict) or set(step) != {"type", "params"} \
@@ -227,13 +232,24 @@ def scene_text(world, time, width, height, seed):
               *sun, *(c*sky["sun_strength"] for c in sky["sun_color"]), sky["sun_size"],
               *(c*sky["brightness"] for c in sky["zenith"]),
               *(c*sky["brightness"] for c in sky["horizon"])]
-    rows = []
+    rows, images, numbers = [], [], {}
+
+    def image(item, key):
+        if key not in item:
+            return -1
+        name = json.dumps(item[key], sort_keys=True)
+        if name not in numbers:
+            numbers[name] = len(images)
+            images.append(textures.pixels(item[key]))
+        return numbers[name]
+
     for item in world["objects"]:
         m = _resolve(item["material"], PARAMS["material"], time)
         tube = value_at(item["params"].get("tube", .25), time)
         limb = item["shape"] == "limb"
         if limb:
             bone = _resolve(item["params"], PARAMS["shape"]["limb"], time)
+        maps = [image(item, "texture"), image(item, "height"), m["bump"]]
         for matrix, position in placements(item, time):
             if limb:
                 grow = abs(np.linalg.det(matrix))**(1/3)
@@ -244,16 +260,21 @@ def scene_text(world, time, width, height, seed):
                 frame_values = [*matrix.T.flat, *position]
             rows.append([SHAPES.index(item["shape"]), tube, *frame_values,
                          *m["color"], *m["color2"], m["roughness"], m["metallic"], m["glass"],
-                         m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"], m["wet"], m["steady"]])
+                         m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"], m["wet"], m["steady"],
+                         *maps])
     lines = [" ".join(map(str, values)), str(len(rows))]
     lines += [" ".join(f"{v:.9g}" for v in row) for row in rows]
-    return "\n".join(lines) + "\n"
+    lines.append(str(len(images)))
+    data = ["\n".join(lines).encode() + b"\n"]
+    for picture in images:
+        data += [f"{len(picture)}\n".encode(), picture.tobytes()]
+    return b"".join(data)
 
 
 def frame(world, time, width, height, seed):
     exe = cpp.tracer()
     text = scene_text(world, time, width, height, seed % 2**32)
-    result = subprocess.run([str(exe)], input=text.encode(), capture_output=True)
+    result = subprocess.run([str(exe)], input=text, capture_output=True)
     if result.returncode or len(result.stdout) != width*height*3:
         raise RuntimeError("The path tracer failed")
     return np.frombuffer(result.stdout, "uint8").reshape(height, width, 3).copy()
