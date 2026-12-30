@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, QTimer, QSaveFile, QIODevice
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QMenu, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QPushButton, QScrollArea, QSlider, QSplitter, QTabWidget,
+    QInputDialog, QListWidget, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSlider, QSplitter, QTabWidget,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -148,16 +148,28 @@ class Studio(QMainWindow):
         for number, category in enumerate(CATEGORIES, 1):
             add = QPushButton(category.title())
             add.setStyleSheet(f"border-bottom:3px solid {COLORS[category]}")
-            add.setToolTip(f"Add a {category} block at the cursor" + (f" ({number})" if number <= 7 else ""))
+            add.setToolTip(f"Add a {category} block at the cursor" + (f" ({number})" if number <= 8 else ""))
             add.setMenu(self.grid.fill(QMenu(add), category))
             adders.addWidget(add)
         adders.addStretch()
         self.problem = QLabel()
         self.problem.setObjectName("problem")
         workbench.addWidget(self.problem)
+        self.grid.open_page.connect(lambda _: self.fill_pages())
+        self.grid.names_wanted.connect(self.goto_name)
+        desk = row(workbench)
+        side = QVBoxLayout()
+        desk.addLayout(side)
+        self.page_list = QListWidget()
+        self.page_list.setFixedWidth(118)
+        self.page_list.currentTextChanged.connect(self.pick_page)
+        side.addWidget(self.page_list, 1)
+        button(side, "+ Page", self.add_page)
+        button(side, "Rename", self.rename_page)
+        button(side, "Delete", self.delete_page)
         area = QScrollArea()
         area.setWidget(self.grid)
-        workbench.addWidget(area, 1)
+        desk.addWidget(area, 1)
         self.tabs.addTab(blocks, "Blocks")
 
         transport = row(page)
@@ -263,7 +275,62 @@ class Studio(QMainWindow):
              ("Show selected block\tS", lambda: self.grid.show_chosen()),
              ("Reset camera view", lambda: self.image.reset()),
              ("Set camera from view", self.apply_view), None,
+             ("Go to loaded block\tg", lambda: self.grid.goto_link()), ("Go to named block…\tG", self.goto_name),
+             ("Find load blocks\tR", lambda: self.grid.find_references()), ("Go back\tBackspace", lambda: self.grid.go_back()), None,
              ("Blocks full width\tTab", self.maximize), ("Bird's eye view\tY", lambda: self.grid.overview()))
+
+    def fill_pages(self):
+        names = pages.page_names(self.page)
+        self.page_list.blockSignals(True)
+        self.page_list.clear()
+        self.page_list.addItems(names)
+        self.page_list.setCurrentRow(names.index(self.grid.current) if self.grid.current in names else 0)
+        self.page_list.blockSignals(False)
+
+    def pick_page(self, name):
+        if name:
+            self.grid.set_current(name)
+
+    def ask(self, title, text=""):
+        name, ok = QInputDialog.getText(self, title, "Name", text=text)
+        return name.strip() if ok else ""
+
+    def change_pages(self, change, current):
+        try:
+            new = change()
+        except ValueError as exc:
+            self.say(str(exc))
+            return
+        self.grid.current, self.grid.chosen, self.shown = current, set(), None
+        self.set_page(new)
+
+    def add_page(self):
+        name = self.ask("New page")
+        if name:
+            self.change_pages(lambda: pages.add_page(self.page, name), name)
+
+    def rename_page(self):
+        old = self.grid.current
+        name = self.ask("Rename page", old)
+        if name and name != old:
+            self.change_pages(lambda: pages.rename_page(self.page, old, name), name)
+
+    def delete_page(self):
+        name = self.grid.current
+        rest = [n for n in pages.page_names(self.page) if n != name]
+        if rest:
+            self.change_pages(lambda: pages.delete_page(self.page, name), rest[0])
+        else:
+            self.say("The last page with blocks stays")
+
+    def goto_name(self):
+        names = document.named(self.page["blocks"])
+        if not names:
+            self.say("No block has a name yet")
+            return
+        name, ok = QInputDialog.getItem(self, "Go to", "Named block", sorted(names), editable=False)
+        if ok:
+            self.grid.jump(names[name])
 
     def maximize(self):
         self.left.setVisible(not self.left.isVisible())
@@ -292,7 +359,12 @@ class Studio(QMainWindow):
             entry.setText(str(d[key]))
         self.palette.setCurrentText(d["palette"])
         self.problem.setText(self.error)
+        if self.fault is not None and self.fault < len(self.page["blocks"]):
+            where = document.page_of(self.page["blocks"][self.fault])
+            if len(pages.page_names(self.page)) > 1:
+                self.problem.setText(f"{self.error} (page {where})")
         self.grid.set_page(self.page, self.fault, self.shown)
+        self.fill_pages()
         self.inspector.show_selection(self.page, self.grid.chosen, self.local_time())
         self.update_strip()
         music = d["score"]
@@ -401,7 +473,8 @@ class Studio(QMainWindow):
             renders = [i for i, b in enumerate(blocks) if b["type"] == "render"]
             if self.shown in renders:
                 renders = [self.shown]
-            cameras = [n for i in renders[:1] for n in inputs[i] if blocks[n]["type"] == "camera"]
+            cameras = [c for i in renders[:1] for n in inputs[i]
+                       if blocks[c := document.follow(blocks, n)]["type"] == "camera"]
         if not cameras:
             self.say("Select a camera block, or connect one to the render block")
             return

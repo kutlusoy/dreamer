@@ -1,11 +1,11 @@
 """Parameters and keyframes of the selected block."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
-from dreamer import operators, page as pages, tracer
+from dreamer import document, operators, page as pages, tracer
 
 COLOR_PARAMS = {"color", "color0", "color1", "joint", "color2", "sun_color", "zenith", "horizon"}
 
@@ -52,7 +52,8 @@ class Inspector(QScrollArea):
             block = page["blocks"][self.index]
             animated = tuple(sorted((k, len(v["keys"])) for k, v in block.get("params", {}).items()
                                     if isinstance(v, dict)))
-            signature = (self.index, block["type"], animated)
+            names = tuple(sorted(document.named(page["blocks"]))) if block["type"] == "load" else ()
+            signature = (self.index, block["type"], animated, names)
         if signature != self.signature:
             self.signature = signature
             self.build(len(chosen))
@@ -113,6 +114,17 @@ class Inspector(QScrollArea):
             box.clicked.connect(lambda value, k=key: self.change_block(**{k: value}))
             line.addWidget(box)
             self.fields[key] = box
+        line = QHBoxLayout()
+        layout.addLayout(line)
+        label = QLabel("name")
+        label.setMinimumWidth(80)
+        label.setToolTip("A named block can be loaded from any page.")
+        line.addWidget(label)
+        name = QLineEdit()
+        name.setMaxLength(32)
+        name.editingFinished.connect(self.rename)
+        line.addWidget(name, 1)
+        self.fields["name*"] = name
         for name, param in spec["params"].items():
             self.add_param(layout, name, param, block.get("params", {}).get(name))
         self.setWidget(body)
@@ -125,7 +137,13 @@ class Inspector(QScrollArea):
         label.setToolTip(spec["description"])
         line.addWidget(label)
         widgets = []
-        if spec["type"] == "choice":
+        if spec["type"] == "text":
+            box = QComboBox()
+            box.addItems(sorted(document.named(self.page["blocks"])))
+            box.textActivated.connect(lambda text, n=name: self.change(n, text))
+            line.addWidget(box, 1)
+            widgets = [box]
+        elif spec["type"] == "choice":
             box = QComboBox()
             box.addItems(spec["choices"])
             box.textActivated.connect(lambda text, n=name: self.change(n, text))
@@ -186,13 +204,17 @@ class Inspector(QScrollArea):
         block = self.block()
         for key in ("x", "y", "width"):
             self.quiet(self.fields[key], block[key])
+        if not self.fields["name*"].hasFocus() or not self.fields["name*"].isModified():
+            self.fields["name*"].setText(block.get("name", ""))
         for key in ("bypass", "hidden"):
             self.fields[key].setChecked(bool(block.get(key)))
         for name, spec in self.catalogue[block["type"]]["params"].items():
             stored = block.get("params", {}).get(name, spec["default"])
             value = tracer.value_at(stored, self.time)
             widgets = self.fields[name]
-            if spec["type"] == "choice":
+            if spec["type"] == "text":
+                widgets[0].setCurrentIndex(widgets[0].findText(value))
+            elif spec["type"] == "choice":
                 widgets[0].setCurrentText(value)
             else:
                 for box, part in zip(widgets, value if spec["type"] == "vector" else [value]):
@@ -222,6 +244,16 @@ class Inspector(QScrollArea):
         table.blockSignals(False)
         self.fields[name + ":linear"].setChecked(stored.get("linear", False))
         self.quiet(self.fields[name + ":loop"], stored.get("loop", 0))
+
+    def rename(self):
+        if self.index is None:
+            return
+        field = self.fields["name*"]
+        text = field.text().strip()
+        field.setModified(False)
+        if text != self.block().get("name", ""):
+            self.sender_name = "name"
+            self.apply(lambda: pages.rename(self.page, self.index, text))
 
     def change_block(self, **changes):
         self.sender_name = next(iter(changes))

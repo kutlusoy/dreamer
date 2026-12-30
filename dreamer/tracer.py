@@ -103,7 +103,9 @@ def _check_value(spec, value, where):
             return isinstance(x, list) and len(x) == 3 and all(map(number, x))
         return number(x)
 
-    if spec["type"] == "choice":
+    if spec["type"] == "text":
+        valid = type(value) is str and len(value) <= 32 and value.isprintable()
+    elif spec["type"] == "choice":
         valid = value in spec["choices"]
     elif spec["type"] == "int":
         valid = type(value) is int and number(value)
@@ -118,7 +120,8 @@ def _check_value(spec, value, where):
     else:
         valid = plain(value)
     if not valid:
-        hint = spec.get("choices") or f"{spec['type']} in {spec['min']}..{spec['max']}"
+        hint = spec.get("choices") or ("a short text" if spec["type"] == "text"
+                                       else f"{spec['type']} in {spec['min']}..{spec['max']}")
         raise ValueError(f"{where} needs {hint}")
 
 

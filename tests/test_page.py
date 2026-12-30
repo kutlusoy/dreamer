@@ -33,6 +33,34 @@ class PageTests(unittest.TestCase):
         self.assertEqual(pages.set_key(value, 1, 9)["keys"], [[0, 1], [1, 9], [2, 3]])
         self.assertEqual(value["keys"], [[0, 1], [2, 3]])
 
+    def test_pages_and_names(self):
+        page = pages.add_page(pages.new_page(), "art")
+        page, source = pages.add(page, "aurora", 2, 0, name="art")
+        self.assertIsNone(pages.at(page, 2, 0))
+        self.assertEqual(pages.at(page, 2, 0, "art"), source)
+        page = pages.rename(page, source, "sky")
+        page = pages.delete(page, {0})
+        page, link = pages.add(page, "load", 2, 1, width=4)
+        page = pages.set_param(page, link, "from", "sky")
+        self.assertEqual(document.compile_document(page)["scenes"][0]["source"], "aurora")
+        self.assertEqual(document.follow(page["blocks"], link), source - 1)
+        renamed = pages.rename(page, source - 1, "clouds")
+        self.assertEqual(renamed["blocks"][link]["params"], {"from": "clouds"})
+        self.assertEqual(pages.references(renamed, "clouds"), [link])
+        with self.assertRaisesRegex(ValueError, "already named"):
+            pages.rename(renamed, link, "clouds")
+        copied, chosen = pages.paste(renamed, [renamed["blocks"][source - 1]], 20, 0, "art")
+        self.assertNotIn("name", copied["blocks"][min(chosen)])
+        self.assertEqual(pages.page_names(pages.rename_page(renamed, "art", "pictures")), ["main", "pictures"])
+        self.assertIn("no usable block", pages.analyze(pages.delete_page(renamed, "art"))[1])
+        document.check_page(renamed)
+
+    def test_named_loop_is_reported(self):
+        page = pages.new_page()
+        page["blocks"] += [dict(type="load", x=20, y=0, width=2, params={"from": "b"}),
+                           dict(type="store", x=20, y=1, width=2, name="b")]
+        self.assertIn("loop", pages.analyze(page)[1])
+
     def test_broken_page_names_the_block(self):
         page = pages.delete(pages.new_page(), {0})
         project, message, block = pages.analyze(page)

@@ -9,8 +9,8 @@ from PySide6.QtWidgets import QMenu, QScrollArea, QWidget
 from dreamer import document, operators, page as pages
 
 COLORS = dict(source="#2f6f8f", effect="#5b4a8a", texture="#1f7a72", shape="#3f7a4a", modify="#8a6a2f",
-              scene="#80505f", render="#9a3f3f", timeline="#55606f")
-CATEGORIES = ("source", "effect", "texture", "shape", "modify", "scene", "render", "timeline")
+              scene="#80505f", render="#9a3f3f", link="#6b6b2a", timeline="#55606f")
+CATEGORIES = ("source", "effect", "texture", "shape", "modify", "scene", "render", "link", "timeline")
 
 
 class BlockGrid(QWidget):
@@ -20,10 +20,14 @@ class BlockGrid(QWidget):
     show_block = Signal(object)
     message = Signal(str)
     maximize = Signal()
+    open_page = Signal(str)
+    names_wanted = Signal()
 
     def __init__(self):
         super().__init__()
         self.page = pages.new_page()
+        self.current = document.MAIN
+        self.jumps = []
         self.chosen = set()
         self.cursor = (2, 0)
         self.shown = self.fault = None
@@ -47,13 +51,28 @@ class BlockGrid(QWidget):
             self.back = (self.back + [self.shown])[-50:]
         self.page, self.fault, self.shown = page, fault, shown
         self.inputs = document.connect(page["blocks"])
-        self.chosen = {i for i in self.chosen if i < len(page["blocks"])}
+        if self.current not in pages.page_names(page):
+            self.current = pages.page_names(page)[0]
+        self.chosen = {i for i in self.chosen if i < len(page["blocks"]) and self.here(page["blocks"][i])}
         self.resize_to_fit()
         self.update()
 
+    def here(self, block):
+        return document.page_of(block) == self.current
+
+    def visible_blocks(self):
+        return [(i, b) for i, b in enumerate(self.page["blocks"]) if self.here(b)]
+
+    def set_current(self, name):
+        if name != self.current:
+            self.current, self.chosen = name, set()
+            self.resize_to_fit()
+            self.update()
+            self.selected.emit()
+
     def resize_to_fit(self):
         w, h = self.cell
-        blocks = self.page["blocks"]
+        blocks = [b for _, b in self.visible_blocks()]
         right = max((b["x"] + b["width"] for b in blocks), default=0)
         bottom = max((b["y"] + 1 for b in blocks), default=0)
         area = self.parent().size() if self.parent() else self.size()
@@ -77,7 +96,7 @@ class BlockGrid(QWidget):
         font.setPixelSize(max(8, round(12*self.zoom)))
         p.setFont(font)
         feeding = {n for i in self.chosen for n in self.inputs[i]}
-        for i, block in enumerate(self.page["blocks"]):
+        for i, block in self.visible_blocks():
             dx, dy, dw = self.offset(i)
             r = self.rect_of(block, dx, dy, dw)
             if r.intersects(area):
@@ -101,7 +120,9 @@ class BlockGrid(QWidget):
             p.setPen(QPen(QColor(border), 2))
             p.drawRect(r.adjusted(1, 1, -1, -1))
         p.fillRect(r.right() - 4, r.top() + 4, 2, r.height() - 8, QColor(255, 255, 255, 110))
-        label = block["type"]
+        label = block.get("name") or block["type"]
+        if block["type"] == "load":
+            label = "< " + (block.get("params", {}).get("from") or "load")
         if any(isinstance(v, dict) for v in block.get("params", {}).values()):
             label += " ~"
         if i == self.shown:
@@ -125,7 +146,7 @@ class BlockGrid(QWidget):
         return max(0, int(pos.x())//w), max(0, int(pos.y())//h)
 
     def block_at(self, pos):
-        return pages.at(self.page, *self.cell_at(pos))
+        return pages.at(self.page, *self.cell_at(pos), self.current)
 
     def on_edge(self, i, pos):
         return i is not None and self.rect_of(self.page["blocks"][i]).right() - pos.x() <= 8
@@ -194,7 +215,7 @@ class BlockGrid(QWidget):
         elif mode == "copy" and (dx or dy):
             blocks = [self.page["blocks"][i] for i in sorted(self.chosen)]
             x, y = min(b["x"] for b in blocks) + dx, min(b["y"] for b in blocks) + dy
-            self.apply(lambda: pages.paste(self.page, blocks, max(0, x), max(0, y)))
+            self.apply(lambda: pages.paste(self.page, blocks, max(0, x), max(0, y), self.current))
         elif mode == "rect" and (dx or dy):
             self.select(self.chosen | self.inside(start, dx, dy))
         elif event.button() == Qt.RightButton:
@@ -204,7 +225,7 @@ class BlockGrid(QWidget):
     def inside(self, start, dx, dy):
         left, right = sorted((start[0], start[0] + dx))
         top, bottom = sorted((start[1], start[1] + dy))
-        return {i for i, b in enumerate(self.page["blocks"])
+        return {i for i, b in self.visible_blocks()
                 if top <= b["y"] <= bottom and b["x"] <= right and b["x"] + b["width"] > left}
 
     def mouseDoubleClickEvent(self, event):
@@ -230,7 +251,7 @@ class BlockGrid(QWidget):
         """Toggle a far zoomed out view. The cursor stays in view."""
         area = self.scroll_area()
         if self.before_overview is None:
-            right = max((b["x"] + b["width"] for b in self.page["blocks"]), default=1)
+            right = max((b["x"] + b["width"] for _, b in self.visible_blocks()), default=1)
             self.before_overview = self.zoom
             self.zoom = max(.02, min(self.zoom, (area.viewport().width() if area else 900)/((right + 4)*44)))
         else:
@@ -260,7 +281,8 @@ class BlockGrid(QWidget):
                                   ("Hide\tH", lambda: self.toggle("hidden")), ("Duplicate\tCtrl+D", self.duplicate),
                                   ("Copy\tC", self.copy), ("Cut\tX", self.cut),
                                   ("Delete\tDel", self.delete),
-                                  ("Select inputs\tI", self.select_inputs)):
+                                  ("Select inputs\tI", self.select_inputs), ("Go to loaded block\tg", self.goto_link),
+                                  ("Find load blocks\tR", self.find_references)):
                 menu.addAction(label).triggered.connect(lambda _=False, run=action: run())
         if self.clip:
             menu.addAction("Paste\tV").triggered.connect(lambda _=False: self.paste())
@@ -287,7 +309,7 @@ class BlockGrid(QWidget):
 
     def add(self, kind):
         def change():
-            page, i = pages.add(self.page, kind, *self.cursor)
+            page, i = pages.add(self.page, kind, *self.cursor, name=self.current)
             return page, {i}
         self.apply(change)
 
@@ -326,7 +348,7 @@ class BlockGrid(QWidget):
 
     def paste(self):
         if self.clip:
-            self.apply(lambda: pages.paste(self.page, self.clip, *self.cursor))
+            self.apply(lambda: pages.paste(self.page, self.clip, *self.cursor, self.current))
 
     def duplicate(self):
         if not self.chosen:
@@ -337,9 +359,55 @@ class BlockGrid(QWidget):
         self.cursor = (right, min(b["y"] for b in blocks))
         self.paste()
 
+    def jump(self, i):
+        """Open the page of block i, select it and remember where we came from."""
+        self.jumps = (self.jumps + [(self.current, set(self.chosen))])[-50:]
+        self.goto(i)
+
+    def goto(self, i):
+        name = document.page_of(self.page["blocks"][i])
+        self.set_current(name)
+        self.open_page.emit(name)
+        self.select({i})
+        self.cursor = (self.page["blocks"][i]["x"], self.page["blocks"][i]["y"])
+        self.reveal(i)
+
+    def goto_link(self):
+        """From a load block to what it loads."""
+        if len(self.chosen) != 1:
+            return
+        block = self.page["blocks"][min(self.chosen)]
+        target = document.named(self.page["blocks"]).get(block.get("params", {}).get("from"))
+        if target is None:
+            self.message.emit("Select a load block that names an existing block")
+        else:
+            self.jump(target)
+
+    def find_references(self):
+        """Step through the load blocks that read the selected one."""
+        if len(self.chosen) != 1:
+            return
+        block = self.page["blocks"][min(self.chosen)]
+        name = block.get("params", {}).get("from") if block["type"] == "load" else block.get("name")
+        found = pages.references(self.page, name) if name else []
+        if not found:
+            self.message.emit("No load block reads this one")
+            return
+        i = min(self.chosen)
+        self.jump(next((n for n in found if n > i), found[0]))
+        self.message.emit(f"{len(found)} load blocks read {name}")
+
     def go_back(self):
-        """Show the block that was on screen before."""
-        if self.back:
+        """Return from a jump, otherwise show the block that was on screen before."""
+        if self.jumps:
+            name, chosen = self.jumps.pop()
+            if name in pages.page_names(self.page):
+                self.set_current(name)
+                self.open_page.emit(name)
+                self.select({i for i in chosen if i < len(self.page["blocks"])})
+                if self.chosen:
+                    self.reveal(min(self.chosen))
+        elif self.back:
             i = self.back.pop()
             if i is None or i < len(self.page["blocks"]):
                 self.show_block.emit(i)
@@ -373,12 +441,15 @@ class BlockGrid(QWidget):
                    Qt.Key_B: lambda: self.toggle("bypass"), Qt.Key_H: lambda: self.toggle("hidden"),
                    Qt.Key_S: self.show_chosen, Qt.Key_T: lambda: self.show_block.emit(None),
                    Qt.Key_I: self.select_inputs, Qt.Key_Y: self.overview, Qt.Key_Backspace: self.go_back,
+                   Qt.Key_R: self.find_references,
                    Qt.Key_A: lambda: self.popup(self.menu())}
         for number, category in enumerate(CATEGORIES[:-1]):
             actions[Qt.Key_1 + number] = lambda c=category: self.popup(self.fill(QMenu(self), c))
         control_actions = {Qt.Key_X: self.cut, Qt.Key_C: self.copy, Qt.Key_V: self.paste, Qt.Key_D: self.duplicate,
-                           Qt.Key_A: lambda: self.select(range(len(self.page["blocks"])))}
-        if key in arrows:
+                           Qt.Key_A: lambda: self.select(i for i, _ in self.visible_blocks())}
+        if key == Qt.Key_G and not ctrl:
+            (self.names_wanted.emit if event.modifiers() & Qt.ShiftModifier else self.goto_link)()
+        elif key in arrows:
             dx, dy = arrows[key]
             if self.chosen:
                 self.shift(dx, dy)

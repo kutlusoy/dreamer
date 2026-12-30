@@ -105,6 +105,31 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(stored["target"], view["target"])
         self.assertEqual(len(stored["position"]["keys"]), 3)
 
+    def test_pages_store_and_load(self):
+        from PySide6.QtCore import Qt
+        s = self.window
+        s.new()
+        with patch.object(self.studio.QInputDialog, "getText", return_value=("art", True)):
+            s.add_page()
+        self.assertEqual((s.grid.current, s.page_list.count()), ("art", 2))
+        s.grid.cursor = (2, 0)
+        s.grid.add("aurora")
+        source = min(s.grid.chosen)
+        field = s.inspector.fields["name*"]
+        field.setText("north")
+        s.inspector.rename()
+        s.page_list.setCurrentRow(0)
+        s.grid.select({0})
+        self.key(Qt.Key_Delete)
+        s.grid.cursor = (2, 1)
+        s.grid.add("load")
+        s.inspector.fields["from"][0].textActivated.emit("north")
+        self.assertEqual(s.error, "")
+        self.key(Qt.Key_G)
+        self.assertEqual((s.grid.current, s.grid.chosen), ("art", {source - 1}))
+        self.key(Qt.Key_Backspace)
+        self.assertEqual(s.grid.current, "main")
+
     def test_sound_edits_stay_on_the_page(self):
         s = self.window
         s.prompt.setText('2 seconds tunnel orbit sing "Dream"')

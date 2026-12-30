@@ -53,6 +53,10 @@ def catalogue():
     result["render"] = _operator(
         "render", "Path trace the shapes with at most one camera and one sky.",
         (1, MAX_INPUTS), tracer.PARAMS["render"])
+    result["store"] = _operator("link", "Hand on the input. Give it a name to load it elsewhere.", (1, 1),
+                                output="same")
+    result["load"] = _operator("link", "The output of the named block, from any page.", params={
+        "from": dict(type="text", default="", description="Name of a block.")}, output="same")
     result["timeline"] = _operator(
         "timeline", "Play the inputs from left to right with equal duration. One per page.",
         (1, MAX_INPUTS), output="timeline")

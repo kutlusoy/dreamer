@@ -49,6 +49,12 @@ Numbers and vectors marked `animatable` accept keys in place of a value. Times a
 
 The [samples](../samples/README.md) are complete examples. Rendering needs g++ outside Docker. Cost grows with pixels, frames and samples, so check single frames with `--quality draft` first. 3D scenes export to video only, not to native players.
 
+## Pages and names
+
+A large demo can be split into pages. A block says which one it is on with `"page": "textures"`, blocks without it are on `main`. The optional top level list `pages` sets their order. Wiring never crosses pages.
+
+Any block can have a unique `"name"`. A `load` block with `"params": {"from": "wood"}` hands on the output of the block with that name, from any page. That is the way to use a texture, shape or camera in several places. A `store` block only passes its input on and is a convenient place for a name. There is still one timeline for the whole file.
+
 ## Textures
 
 Texture blocks make bitmaps: `flat`, `gradient`, `perlin`, `cell` and `bricks` create one, `blur`, `color`, `hscb`, `rotozoom`, `twirl`, `distort`, `normals`, `merge` and `mask` change or combine them. They follow the operators of Werkkzeug3 and all of them tile.

@@ -21,8 +21,60 @@ def with_blocks(page, blocks):
     return {**page, "blocks": blocks}
 
 
+def page_names(page):
+    """Pages in their listed order, then any that only blocks mention."""
+    used = [document.page_of(b) for b in page["blocks"]]
+    return list(dict.fromkeys(page.get("pages", [document.MAIN]) + used))
+
+
+def add_page(page, name):
+    if name in page_names(page) or not document._label(name):
+        raise ValueError("Use a new name of up to 32 characters")
+    return {**page, "pages": page_names(page) + [name]}
+
+
+def rename_page(page, old, new):
+    names = page_names(add_page(page, new))[:-1]
+    blocks = [{**b, "page": new} if document.page_of(b) == old else b for b in page["blocks"]]
+    return {**page, "pages": [new if n == old else n for n in names], "blocks": blocks}
+
+
+def delete_page(page, name):
+    names = [n for n in page_names(page) if n != name]
+    blocks = [b for b in page["blocks"] if document.page_of(b) != name]
+    if not names or not blocks:
+        raise ValueError("The last page with blocks stays")
+    return {**page, "pages": names, "blocks": blocks}
+
+
+def on_page(block, name):
+    return {k: v for k, v in {**block, "page": name}.items() if k != "page" or v != document.MAIN}
+
+
+def rename(page, i, name):
+    """Name a block and let every load block that read the old name follow."""
+    old = page["blocks"][i].get("name")
+    if name and any(b.get("name") == name for n, b in enumerate(page["blocks"]) if n != i):
+        raise ValueError(f"Another block is already named {name}")
+    if name and not document._label(name):
+        raise ValueError("Use up to 32 printable characters")
+    blocks = [dict(b) for b in page["blocks"]]
+    blocks[i].pop("name", None)
+    if name:
+        blocks[i]["name"] = name
+    for block in blocks:
+        if old and block["type"] == "load" and block.get("params", {}).get("from") == old:
+            block["params"] = {**block["params"], "from": name}
+    return with_blocks(page, blocks)
+
+
+def references(page, name):
+    return [i for i, b in enumerate(page["blocks"])
+            if b["type"] == "load" and b.get("params", {}).get("from") == name]
+
+
 def _collide(a, b):
-    return a["y"] == b["y"] and a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"]
+    return document.page_of(a) == document.page_of(b) and a["y"] == b["y"] and a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"]
 
 
 def _placed(page, fresh, others):
@@ -34,16 +86,16 @@ def _placed(page, fresh, others):
             raise ValueError("There is no room for the block here")
 
 
-def at(page, x, y):
+def at(page, x, y, name=document.MAIN):
     for i, b in enumerate(page["blocks"]):
-        if b["y"] == y and b["x"] <= x < b["x"] + b["width"]:
+        if document.page_of(b) == name and b["y"] == y and b["x"] <= x < b["x"] + b["width"]:
             return i
     return None
 
 
-def add(page, kind, x, y, width=3):
+def add(page, kind, x, y, width=3, name=document.MAIN):
     blocks = list(page["blocks"])
-    block = dict(type=kind, x=x, y=y, width=width)
+    block = on_page(dict(type=kind, x=x, y=y, width=width), name)
     _placed(page, [block], blocks)
     return with_blocks(page, blocks + [block]), len(blocks)
 
@@ -68,11 +120,15 @@ def delete(page, chosen):
     return with_blocks(page, [b for i, b in enumerate(page["blocks"]) if i not in chosen])
 
 
-def paste(page, clip, x, y):
-    """Insert copied blocks with their top left corner at x, y."""
+def paste(page, clip, x, y, name=document.MAIN):
+    """Insert copied blocks with their top left corner at x, y. Block names stay unique."""
     left, top = min(b["x"] for b in clip), min(b["y"] for b in clip)
-    fresh = [{**copy.deepcopy(b), "x": b["x"] - left + x, "y": b["y"] - top + y} for b in clip]
     blocks = list(page["blocks"])
+    taken = {b.get("name") for b in blocks}
+    fresh = [on_page({**copy.deepcopy(b), "x": b["x"] - left + x, "y": b["y"] - top + y}, name) for b in clip]
+    for block in fresh:
+        if "name" in block and block["name"] in taken:
+            del block["name"]
     _placed(page, fresh, blocks)
     return with_blocks(page, blocks + fresh), set(range(len(blocks), len(blocks) + len(fresh)))
 
@@ -123,7 +179,7 @@ def fallback(page):
 
 
 def ancestors(page, i):
-    inputs = document.connect(page["blocks"])
+    inputs = document.dependencies(page["blocks"])
     found, open_ = set(), [i]
     while open_:
         n = open_.pop()
@@ -136,6 +192,9 @@ def ancestors(page, i):
 def output(page, i):
     """What block i produces as a (kind, value) pair."""
     block = page["blocks"][i]
+    if block["type"] in ("load", "store"):
+        i = document.follow(page["blocks"], i)
+        block = page["blocks"][i]
     if block["type"] in ("camera", "sky"):
         # Show the picture that looks through this camera or under this sky.
         i = next((n for n, b in enumerate(page["blocks"]) if b["type"] == "render" and i in ancestors(page, n)), i)

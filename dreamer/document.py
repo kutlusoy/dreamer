@@ -22,19 +22,25 @@ ENTRY = "project.json"
 LIMIT = 4 * 1024 * 1024
 SETTINGS = ("seconds", "bpm", "seed", "palette")
 GEOMETRY = ("x", "y", "width")
+# The page of blocks that name none.
+MAIN = "main"
+
+
+def page_of(block):
+    return block.get("page", MAIN)
 
 
 def connect(blocks):
-    """Inputs of each block: blocks one row above that overlap it, left to right."""
+    """Inputs of each block: blocks one row above on its page that overlap it, left to right."""
     rows = {}
     for i, b in enumerate(blocks):
         if not b.get("hidden"):
-            rows.setdefault(b["y"], []).append(i)
+            rows.setdefault((page_of(b), b["y"]), []).append(i)
     inputs = [[] for _ in blocks]
-    for y in sorted(rows):
-        for i in rows[y]:
+    for page, y in sorted(rows):
+        for i in rows[page, y]:
             dst = blocks[i]
-            for n in reversed(rows.get(y - 1, [])):
+            for n in reversed(rows.get((page, y - 1), [])):
                 src = blocks[n]
                 if src["x"] + src["width"] <= dst["x"] or src["x"] >= dst["x"] + dst["width"]:
                     continue
@@ -52,12 +58,38 @@ def connect(blocks):
     return inputs
 
 
+def named(blocks):
+    return {b["name"]: i for i, b in enumerate(blocks) if "name" in b}
+
+
+def dependencies(blocks):
+    """What each block reads: the blocks above it and, for a load block, the named one."""
+    result, names = connect(blocks), named(blocks)
+    for i, b in enumerate(blocks):
+        if b["type"] == "load" and b.get("params", {}).get("from") in names:
+            result[i] = result[i] + [names[b["params"]["from"]]]
+    return result
+
+
+def follow(blocks, i):
+    """The block that really makes what block i hands on."""
+    inputs, seen = dependencies(blocks), set()
+    while i not in seen and blocks[i]["type"] in ("load", "store") and inputs[i]:
+        seen.add(i)
+        i = inputs[i][0]
+    return i
+
+
+def _label(text):
+    return type(text) is str and 1 <= len(text) <= 32 and text.isprintable()
+
+
 def _check_block(i, block, catalogue):
     def fail(message):
         raise ValueError(f"Block {i}: {message}")
 
-    if not isinstance(block, dict) or set(block) - {*GEOMETRY, "type", "params", "hidden", "bypass"}:
-        fail("expected type, x, y, width and optional params, hidden, bypass")
+    if not isinstance(block, dict) or set(block) - {*GEOMETRY, "type", "params", "hidden", "bypass", "name", "page"}:
+        fail("expected type, x, y, width and optional params, hidden, bypass, name, page")
     if block.get("type") not in list(catalogue):
         fail(f"unknown type {block.get('type')!r}")
     if not all(type(block.get(k)) is int and 0 <= block[k] <= 65535 for k in GEOMETRY) \
@@ -65,6 +97,8 @@ def _check_block(i, block, catalogue):
         fail("x, y and width must be integers in 0..65535, width at least 1")
     if not all(type(block.get(k, False)) is bool for k in ("hidden", "bypass")):
         fail("hidden and bypass must be true or false")
+    if not all(_label(block[k]) for k in ("name", "page") if k in block):
+        fail("name and page are 1 to 32 printable characters")
     tracer.check_params(block.get("params", {}), catalogue[block["type"]]["params"], f"Block {i}")
 
 
@@ -122,8 +156,12 @@ def _evaluate(i, block, spec, inputs):
 
 def check_page(document):
     """Fields and blocks are well formed. The wiring may still be incomplete."""
-    if not isinstance(document, dict) or set(document) - {"score"} != {"format", "blocks", *SETTINGS}:
-        raise ValueError("Expected format, seconds, bpm, seed, palette, blocks and optional score")
+    if not isinstance(document, dict) or set(document) - {"score", "pages"} != {"format", "blocks", *SETTINGS}:
+        raise ValueError("Expected format, seconds, bpm, seed, palette, blocks and optional score and pages")
+    listed = document.get("pages", [])
+    if not isinstance(listed, list) or len(listed) > 256 or not all(map(_label, listed)) \
+            or len(set(listed)) != len(listed):
+        raise ValueError("pages is a list of different page names")
     if type(document["format"]) is not int or document["format"] != FORMAT:
         raise ValueError(f"Unsupported format, expected {FORMAT}")
     blocks = document["blocks"]
@@ -132,16 +170,42 @@ def check_page(document):
     catalogue = operators.catalogue()
     for i, block in enumerate(blocks):
         _check_block(i, block, catalogue)
+    names = [b["name"] for b in blocks if "name" in b]
+    if len(set(names)) != len(names):
+        twice = next(i for i, b in enumerate(blocks) if names.count(b.get("name")) > 1)
+        raise ValueError(f"Block {twice}: the name {blocks[twice]['name']!r} is used twice")
+
+
+def _order(blocks, needs):
+    """All blocks, each after the ones it reads."""
+    order, state = [], {}
+    for start in range(len(blocks)):
+        stack = [start]
+        while stack:
+            i = stack[-1]
+            if state.get(i) == "done":
+                stack.pop()
+            elif state.get(i) == "open":
+                state[i] = "done"
+                order.append(stack.pop())
+            else:
+                state[i] = "open"
+                for n in needs[i]:
+                    if state.get(n) == "open":
+                        raise ValueError(f"Block {i}: the named blocks form a loop")
+                    stack.append(n)
+    return order
 
 
 def evaluate(blocks, only=None):
     """Outputs of all active blocks, or of those in only, and the scenes of the timeline."""
     catalogue = operators.catalogue()
     inputs = connect(blocks)
+    names = named(blocks)
     values = {}
     scenes = None
     total = 0
-    for i in sorted(range(len(blocks)), key=lambda n: blocks[n]["y"]):
+    for i in _order(blocks, dependencies(blocks)):
         block = blocks[i]
         if block.get("hidden") or block.get("bypass") or only is not None and i not in only:
             continue
@@ -151,7 +215,19 @@ def evaluate(blocks, only=None):
             raise ValueError(f"Block {i}: {block['type']} takes {low} to {high} inputs, got {len(inputs[i])}")
         if any(n not in values for n in inputs[i]):
             raise ValueError(f"Block {i}: a timeline cannot feed another block")
-        kind, value = _evaluate(i, block, spec, [values[n] for n in inputs[i]])
+        if block["type"] == "load":
+            target = block.get("params", {}).get("from", "")
+            source = names.get(target)
+            # A bypassed block hands on its first input.
+            while source is not None and blocks[source].get("bypass") and inputs[source]:
+                source = inputs[source][0]
+            if source not in values:
+                raise ValueError(f"Block {i}: no usable block named {target!r}")
+            kind, value = values[source]
+        elif block["type"] == "store":
+            kind, value = values[inputs[i][0]]
+        else:
+            kind, value = _evaluate(i, block, spec, [values[n] for n in inputs[i]])
         if kind == "object":
             # Fan-out and fan-in can double the list on every row.
             total += len(value)
