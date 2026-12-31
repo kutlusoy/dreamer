@@ -55,6 +55,10 @@ A large demo can be split into pages. A block says which one it is on with `"pag
 
 Any block can have a unique `"name"`. A `load` block with `"params": {"from": "wood"}` hands on the output of the block with that name, from any page. That is the way to use a texture, shape or camera in several places. A `store` block only passes its input on and is a convenient place for a name. There is still one timeline for the whole file.
 
+## Clips
+
+A block that the timeline reads may say how it is played: `"clip": {"seconds": 6, "fade": 0.5, "speed": 2, "start": 1}`. All four are optional. `seconds` is its length, blocks without one share the rest, and the lengths are scaled to fill the video. `fade` is the fade in and out in seconds, 0 cuts hard. Inside the scene time runs `speed` times as fast and begins at `start`. Demos with clips render to video only.
+
 ## Textures
 
 Texture blocks make bitmaps: `flat`, `gradient`, `perlin`, `cell` and `bricks` create one, `blur`, `color`, `hscb`, `rotozoom`, `twirl`, `distort`, `normals`, `merge` and `mask` change or combine them. They follow the operators of Werkkzeug3 and all of them tile.
@@ -75,7 +79,7 @@ A `material` block reads shapes and textures from the row above. The first textu
 | standard | 32, lightly denoised | Cleaner videos |
 | photo | 256 | Stills and final films, many times slower |
 
-More render params: `motion_blur` and `speed_lines` for camera movement, `bloom` for glow, `denoise`. More material params: `wet` for puddles, `steady` to keep a shape sharp under motion blur, pattern `windows` for lit facades. Keys also accept `"linear": true` and `"loop": seconds`.
+More render params: `motion_blur` and `speed_lines` for camera movement, `bloom` for glow, `denoise`. More material params: `wet` for puddles, `steady` to keep a shape sharp under motion blur, pattern `windows` for lit facades. Keys also accept `"curve"` (`ease`, the default, `linear`, `smooth` or `step`), the older `"linear": true`, and `"loop": seconds`.
 
 ## Edit by hand
 

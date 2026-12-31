@@ -19,7 +19,7 @@ def numbers(values):
 def header(d):
     dreamer.validate(d)
     if dreamer.video_only(d):
-        raise ValueError("3D scenes render to video only, not to native players")
+        raise ValueError("3D scenes and timeline clips render to video only, not to native players")
     m = d.get("score", score.default())
     lines = [f'#define SECONDS {d["seconds"]}', f'#define BPM {d["bpm"]}',
              f'#define SEED {d["seed"]}u',

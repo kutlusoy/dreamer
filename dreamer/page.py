@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 import dreamer
-from dreamer import document, operators, score, textures, tracer
+from dreamer import document, operators, score, textures, timeline, tracer
 from dreamer.engine import apply_ops
 
 LIMIT = 65535
@@ -66,6 +66,43 @@ def rename(page, i, name):
         if old and block["type"] == "load" and block.get("params", {}).get("from") == old:
             block["params"] = {**block["params"], "from": name}
     return with_blocks(page, blocks)
+
+
+def timeline_inputs(page):
+    """The blocks the timeline plays, from left to right."""
+    blocks = page["blocks"]
+    for i, block in enumerate(blocks):
+        if block["type"] == "timeline" and not block.get("hidden") and not block.get("bypass"):
+            return document.connect(blocks)[i]
+    return []
+
+
+def set_clip(page, i, **changes):
+    """Change how the timeline plays block i. None removes a value."""
+    clip = {**page["blocks"][i].get("clip", {}), **changes}
+    clip = {k: v for k, v in clip.items() if v is not None}
+    timeline.validate(clip)
+    blocks = list(page["blocks"])
+    blocks[i] = {k: v for k, v in blocks[i].items() if k != "clip"}
+    if clip:
+        blocks[i]["clip"] = clip
+    return with_blocks(page, blocks)
+
+
+def move_boundary(page, index, seconds):
+    """Move the cut after scene index to the given time. The other cuts stay."""
+    inputs = timeline_inputs(page)
+    if not 0 <= index < len(inputs) - 1:
+        return page
+    scenes = [dict(clip=page["blocks"][i].get("clip", {})) for i in inputs]
+    lengths = timeline.durations(scenes, page["seconds"])
+    start = sum(lengths[:index])
+    pair = lengths[index] + lengths[index + 1]
+    left = min(pair - .1, max(.1, seconds - start))
+    lengths[index], lengths[index + 1] = left, pair - left
+    for i, length in zip(inputs, lengths):
+        page = set_clip(page, i, seconds=round(length, 3))
+    return page
 
 
 def references(page, name):
@@ -265,11 +302,13 @@ def _flat_view(image, width, height):
 
 def render(page, project, shown, time, width, height, samples, view=None):
     """One preview picture as RGB bytes and the camera that took it, if it is 3D."""
-    slot = page["seconds"]/len(project["scenes"]) if project else page["seconds"]
+    scenes = project["scenes"] if project else [{}]
+    index, begin, length = timeline.locate(scenes, page["seconds"], time)
+    local = timeline.local_time(scenes[index], time - begin)
     if shown is None:
         if project is None:
             raise ValueError("The page is not complete yet")
-        node = dreamer.stack(project["scenes"][min(len(project["scenes"])-1, int(time/slot))])
+        node = dreamer.stack(scenes[index])
         if node["source"] != "trace":
             return dreamer.frame(project, width, height, time), None
         world, ops = node["world"], node["ops"]
@@ -280,15 +319,14 @@ def render(page, project, shown, time, width, height, samples, view=None):
             return _flat_view(textures.pixels(value), width, height), None
         if kind == "picture" and value["source"] != "trace":
             single = {**fallback(page), "scenes": [value]}
-            moment = min(max(time % slot, .5), page["seconds"] - .5)
+            moment = min(max(local, .5), page["seconds"] - .5)
             return dreamer.frame(single, width, height, moment), None
         if kind == "picture":
             world, ops = value["world"], value["ops"]
         elif kind == "object":
-            world = dict(render=dict(bounces=3), camera=framing(value, time % slot), sky={}, objects=value)
+            world = dict(render=dict(bounces=3), camera=framing(value, local), sky={}, objects=value)
         else:
             raise ValueError("Connect the block to a render block to see it")
-    local = time % slot
     camera = {k: tracer.value_at(v, local) for k, v in world["camera"].items()}
     camera = {**{k: s["default"] for k, s in tracer.PARAMS["camera"].items()}, **camera}
     if view:

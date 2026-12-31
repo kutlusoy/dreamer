@@ -130,6 +130,41 @@ class DesktopTests(unittest.TestCase):
         self.key(Qt.Key_Backspace)
         self.assertEqual(s.grid.current, "main")
 
+    def test_clips_and_curves(self):
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        s = self.window
+        s.new()
+        s.pick_clip(0)
+        source = min(s.grid.chosen)
+        s.inspector.fields["clip:speed"].setValue(2)
+        self.assertEqual(s.page["blocks"][source]["clip"], {"speed": 2.0})
+        s.seek.setValue(1000)
+        self.assertEqual(s.local_time(), 2)
+        from dreamer import page as pages
+        s.set_page(pages.add(s.page, "camera", 20, 0)[0])
+        camera = len(s.page["blocks"]) - 1
+        s.grid.select({camera})
+        s.param_edit(pages.set_param(s.page, camera, "fov", {"keys": [[0, 40], [4, 60]]}), None)
+        s.inspector.curve_wanted.emit("fov")
+        self.assertIs(s.tabs.currentWidget(), s.curves)
+        plot = s.curves.plot
+        plot.resize(600, 300)
+        plot.frame_all()
+
+        def mouse(kind, point, button=Qt.LeftButton):
+            return QMouseEvent(kind, point, point, button, button, Qt.NoModifier)
+
+        start = plot.to_screen(0, 40)
+        plot.mousePressEvent(mouse(QMouseEvent.MouseButtonPress, start))
+        plot.mouseMoveEvent(mouse(QMouseEvent.MouseMove, plot.to_screen(0, 50)))
+        plot.mouseReleaseEvent(None)
+        self.assertAlmostEqual(s.page["blocks"][camera]["params"]["fov"]["keys"][0][1], 50, delta=.2)
+        plot.mouseDoubleClickEvent(mouse(QMouseEvent.MouseButtonDblClick, plot.to_screen(2, 45)))
+        self.assertEqual(len(s.page["blocks"][camera]["params"]["fov"]["keys"]), 3)
+        s.curves.curve.textActivated.emit("smooth")
+        self.assertEqual(s.page["blocks"][camera]["params"]["fov"]["curve"], "smooth")
+
     def test_sound_edits_stay_on_the_page(self):
         s = self.window
         s.prompt.setText('2 seconds tunnel orbit sing "Dream"')

@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBo
                                QPushButton, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
-from dreamer import document, operators, page as pages, tracer
+from dreamer import document, operators, page as pages, timeline, tracer
 
 COLOR_PARAMS = {"color", "color0", "color1", "joint", "color2", "sun_color", "zenith", "horizon"}
 
@@ -34,6 +34,7 @@ def _button(layout, text, action, tip=""):
 class Inspector(QScrollArea):
     edit = Signal(object, object)
     message = Signal(str)
+    curve_wanted = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -53,7 +54,7 @@ class Inspector(QScrollArea):
             animated = tuple(sorted((k, len(v["keys"])) for k, v in block.get("params", {}).items()
                                     if isinstance(v, dict)))
             names = tuple(sorted(document.named(page["blocks"]))) if block["type"] == "load" else ()
-            signature = (self.index, block["type"], animated, names)
+            signature = (self.index, block["type"], animated, names, self.index in pages.timeline_inputs(page))
         if signature != self.signature:
             self.signature = signature
             self.build(len(chosen))
@@ -125,9 +126,41 @@ class Inspector(QScrollArea):
         name.editingFinished.connect(self.rename)
         line.addWidget(name, 1)
         self.fields["name*"] = name
+        if self.index in pages.timeline_inputs(self.page):
+            self.add_clip(layout)
         for name, param in spec["params"].items():
             self.add_param(layout, name, param, block.get("params", {}).get(name))
         self.setWidget(body)
+
+    def add_clip(self, layout):
+        layout.addWidget(QLabel("<b>Clip on the timeline</b>"))
+        for n, (key, label, default) in enumerate((("seconds", "length", None), ("fade", "fade", None),
+                                                   ("speed", "speed", 1), ("start", "from", 0))):
+            if n % 2 == 0:
+                line = QHBoxLayout()
+                layout.addLayout(line)
+            line.addWidget(QLabel(label))
+            box = QDoubleSpinBox()
+            low, high = timeline.CLIP[key]
+            box.setDecimals(2)
+            box.setSingleStep(.25)
+            box.setKeyboardTracking(False)
+            box.setMinimumWidth(56)
+            if default is None:
+                # Below the lowest value means automatic.
+                box.setRange(low - 1, high)
+                box.setSpecialValueText("auto")
+            else:
+                box.setRange(low, high)
+            box.valueChanged.connect(lambda value, k=key, d=default: self.change_clip(k, value, d))
+            line.addWidget(box)
+            self.fields["clip:" + key] = box
+
+    def change_clip(self, key, value, default):
+        low = timeline.CLIP[key][0]
+        value = None if value == default or default is None and value < low else round(value, 3)
+        self.sender_name = "clip:" + key
+        self.apply(lambda: pages.set_clip(self.page, self.index, **{key: value}))
 
     def add_param(self, layout, name, spec, value):
         line = QHBoxLayout()
@@ -184,9 +217,13 @@ class Inspector(QScrollArea):
         layout.addLayout(line)
         _button(line, "+ Key at playhead", lambda n=name: self.add_key(n))
         _button(line, "Remove key", lambda n=name: self.remove_key(n))
-        linear = QCheckBox("linear")
-        linear.clicked.connect(lambda on, n=name: self.change_keys(n, linear=on or None))
-        line.addWidget(linear)
+        line = QHBoxLayout()
+        layout.addLayout(line)
+        curve = QComboBox()
+        curve.addItems(tracer.CURVES)
+        curve.setToolTip("Way between the keys")
+        curve.textActivated.connect(lambda text, n=name: self.change_keys(n, curve=text, linear=None))
+        line.addWidget(curve)
         line.addWidget(QLabel("loop s"))
         loop = QDoubleSpinBox()
         loop.setRange(0, 3600)
@@ -195,7 +232,8 @@ class Inspector(QScrollArea):
         loop.valueChanged.connect(lambda seconds, n=name: self.change_keys(n, loop=seconds or None))
         line.addWidget(loop)
         self.fields[name + ":keys"] = table
-        self.fields[name + ":linear"] = linear
+        self.fields[name + ":curve"] = curve
+        _button(line, "Edit curve", lambda n=name: self.curve_wanted.emit(n))
         self.fields[name + ":loop"] = loop
 
     def refresh(self):
@@ -206,6 +244,11 @@ class Inspector(QScrollArea):
             self.quiet(self.fields[key], block[key])
         if not self.fields["name*"].hasFocus() or not self.fields["name*"].isModified():
             self.fields["name*"].setText(block.get("name", ""))
+        if "clip:seconds" in self.fields:
+            clip = block.get("clip", {})
+            for key, empty in (("seconds", -1), ("fade", -1), ("speed", 1), ("start", 0)):
+                box = self.fields["clip:" + key]
+                self.quiet(box, float(clip.get(key, box.minimum() if empty < 0 else empty)))
         for key in ("bypass", "hidden"):
             self.fields[key].setChecked(bool(block.get(key)))
         for name, spec in self.catalogue[block["type"]]["params"].items():
@@ -242,7 +285,7 @@ class Inspector(QScrollArea):
                 if not table.item(i, j) or table.item(i, j).text() != text:
                     table.setItem(i, j, QTableWidgetItem(text))
         table.blockSignals(False)
-        self.fields[name + ":linear"].setChecked(stored.get("linear", False))
+        self.fields[name + ":curve"].setCurrentText(tracer.curve_of(stored))
         self.quiet(self.fields[name + ":loop"], stored.get("loop", 0))
 
     def rename(self):

@@ -20,8 +20,9 @@ from PySide6.QtWidgets import (
 import dreamer
 from dreamer import cpp, document, native, tracer
 from dreamer import page as pages
-from dreamer import score, choir
+from dreamer import score, choir, timeline
 from dreamer.blockgrid import CATEGORIES, COLORS, BlockGrid
+from dreamer.curves import CurveEditor
 from dreamer.inspector import Inspector
 from dreamer.instrument_editor import InstrumentEditor
 from dreamer.viewport import SceneStrip, Viewport
@@ -171,6 +172,12 @@ class Studio(QMainWindow):
         area.setWidget(self.grid)
         desk.addWidget(area, 1)
         self.tabs.addTab(blocks, "Blocks")
+        self.curves = CurveEditor()
+        self.curves.edit.connect(self.param_edit)
+        self.curves.message.connect(self.say)
+        self.curves.seek.connect(self.seek_local)
+        self.tabs.addTab(self.curves, "Curves")
+        self.inspector.curve_wanted.connect(self.open_curve)
 
         transport = row(page)
         self.play_button = button(transport, "Play", self.play)
@@ -183,6 +190,8 @@ class Studio(QMainWindow):
         lanes.addWidget(self.seek)
         self.strip = SceneStrip()
         self.strip.seek.connect(lambda share: self.seek.setValue(share*self.seek.maximum()//1000))
+        self.strip.cut.connect(self.move_cut)
+        self.strip.picked.connect(self.pick_clip)
         lanes.addWidget(self.strip)
         self.clock = QLabel()
         self.clock.setFixedWidth(110)
@@ -345,9 +354,34 @@ class Studio(QMainWindow):
     def say(self, text):
         self.statusBar().showMessage(text)
 
+    def current_clip(self):
+        """Index, start and length of the scene under the playhead."""
+        scenes = self.compiled["scenes"] if self.compiled else [{}]
+        return timeline.locate(scenes, self.page["seconds"], self.seek.value()/1000)
+
     def local_time(self):
-        slots = len(self.compiled["scenes"]) if self.compiled else 1
-        return self.seek.value()/1000 % (self.page["seconds"]/slots)
+        index, start, _ = self.current_clip()
+        scene = self.compiled["scenes"][index] if self.compiled else {}
+        return timeline.local_time(scene, self.seek.value()/1000 - start)
+
+    def seek_local(self, seconds):
+        """Move the playhead to a time of the current scene."""
+        index, start, length = self.current_clip()
+        clip = timeline.clip_of(self.compiled["scenes"][index]) if self.compiled else {}
+        inside = (seconds - clip.get("start", 0))/(clip.get("speed", 1) or 1)
+        self.seek.setValue(round(1000*(start + min(length - .001, max(0, inside)))))
+
+    def open_curve(self, name):
+        self.tabs.setCurrentWidget(self.curves)
+        self.curves.open(name)
+
+    def move_cut(self, index, seconds):
+        self.set_page(pages.move_boundary(self.page, index, seconds), key="cut")
+
+    def pick_clip(self, index):
+        inputs = pages.timeline_inputs(self.page)
+        if index < len(inputs):
+            self.grid.goto(inputs[index])
 
     def refresh(self):
         self.ready = False
@@ -366,6 +400,7 @@ class Studio(QMainWindow):
         self.grid.set_page(self.page, self.fault, self.shown)
         self.fill_pages()
         self.inspector.show_selection(self.page, self.grid.chosen, self.local_time())
+        self.curves.show_selection(self.page, self.grid.chosen, self.local_time())
         self.update_strip()
         music = d["score"]
         for key, entry in self.music.items():
@@ -431,6 +466,7 @@ class Studio(QMainWindow):
 
     def selection_changed(self):
         self.inspector.show_selection(self.page, self.grid.chosen, self.local_time())
+        self.curves.show_selection(self.page, self.grid.chosen, self.local_time())
         self.update_strip()
 
     def show_block(self, i):
@@ -598,10 +634,11 @@ class Studio(QMainWindow):
         for i in self.grid.chosen if len(self.grid.chosen) == 1 else ():
             for value in self.page["blocks"][i].get("params", {}).values():
                 if isinstance(value, dict):
-                    slot = self.page["seconds"]/max(1, len(names))
-                    start = int(self.seek.value()/1000/slot)*slot
-                    keys += [(start + t)/self.page["seconds"] for t, _ in value["keys"] if 0 <= t <= slot]
-        self.strip.set_state(names, self.seek.value()/max(1, self.seek.maximum()), keys)
+                    _, start, length = self.current_clip()
+                    keys += [(start + t)/self.page["seconds"] for t, _ in value["keys"] if 0 <= t <= length]
+        lengths = timeline.durations(self.compiled["scenes"], self.page["seconds"]) if self.compiled else []
+        self.strip.set_state(names, lengths, self.seek.value()/max(1, self.seek.maximum()),
+                             self.page["seconds"], self.page["bpm"], keys)
 
     def preview(self):
         """Request a picture. It is drawn in the background, the newest request wins."""
@@ -636,6 +673,7 @@ class Studio(QMainWindow):
 
     def position(self, ms):
         self.inspector.set_time(self.local_time())
+        self.curves.set_time(self.local_time())
         self.update_strip()
         self.preview()
 
@@ -765,7 +803,7 @@ class Studio(QMainWindow):
             self.say(self.error)
             return
         if kind == "native" and dreamer.video_only(self.project):
-            self.say("3D scenes render to video only, not to native players")
+            self.say("3D scenes and timeline clips render to video only, not to native players")
             return
         ext = (".exe" if target == "windows" or sys.platform == "win32" else "") if kind == "native" else "."+kind
         name, _ = QFileDialog.getSaveFileName(self, "Export to a new file", "dreamer"+ext)

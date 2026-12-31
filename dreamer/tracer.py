@@ -14,6 +14,7 @@ QUALITY = dict(draft=dict(samples=8, denoise=1), standard=dict(samples=32, denoi
                photo=dict(samples=256, denoise=0))
 MAX_OBJECTS = 5000
 MAX_KEYS = 4096
+CURVES = ("ease", "linear", "smooth", "step")
 
 
 def _number(default, low, high, text):
@@ -111,7 +112,8 @@ def _check_value(spec, value, where):
         valid = type(value) is int and number(value)
     elif isinstance(value, dict):
         keys, loop = value.get("keys"), value.get("loop", 1)
-        valid = (set(value) - {"loop", "linear"} == {"keys"} and type(value.get("linear", False)) is bool
+        valid = (set(value) - {"loop", "linear", "curve"} == {"keys"} and type(value.get("linear", False)) is bool
+                 and value.get("curve", "ease") in CURVES
                  and type(loop) in (int, float) and loop > 0
                  and isinstance(keys, list) and 1 <= len(keys) <= MAX_KEYS
                  and all(isinstance(k, list) and len(k) == 2 and type(k[0]) in (int, float)
@@ -165,8 +167,30 @@ def validate(world):
         raise ValueError(f"Repeats create {total} shapes, the limit is {MAX_OBJECTS}")
 
 
+def curve_of(value):
+    return value.get("curve") or ("linear" if value.get("linear") else "ease")
+
+
+def _smooth_point(keys, n, u):
+    """Catmull-Rom between key n-1 and n, for keys at uneven times."""
+    def slope(i, part):
+        a, b = keys[max(0, i-1)], keys[min(len(keys)-1, i+1)]
+        return (part(b[1]) - part(a[1]))/(b[0] - a[0])
+
+    (t0, a), (t1, b) = keys[n-1], keys[n]
+    span, u2, u3 = t1 - t0, u*u, u*u*u
+
+    def blend(part):
+        return ((2*u3 - 3*u2 + 1)*part(a) + (u3 - 2*u2 + u)*span*slope(n-1, part)
+                + (3*u2 - 2*u3)*part(b) + (u3 - u2)*span*slope(n, part))
+
+    if isinstance(a, list):
+        return [blend(lambda v, c=c: v[c]) for c in range(len(a))]
+    return blend(lambda v: v)
+
+
 def value_at(value, time):
-    """Keys are eased unless linear, held outside their range and repeated every loop seconds."""
+    """Keys are held outside their range and repeated every loop seconds. The curve sets the way between."""
     if not isinstance(value, dict):
         return value
     keys = value["keys"]
@@ -179,7 +203,12 @@ def value_at(value, time):
     n = bisect.bisect_right(keys, time, key=lambda k: k[0])
     (t0, a), (t1, b) = keys[n-1], keys[n]
     u = (time - t0) / (t1 - t0)
-    if not value.get("linear"):
+    curve = curve_of(value)
+    if curve == "step":
+        return a
+    if curve == "smooth":
+        return _smooth_point(keys, n, u)
+    if curve == "ease":
         u = u*u*(3 - 2*u)
     if isinstance(a, list):
         return [x + (y - x)*u for x, y in zip(a, b)]

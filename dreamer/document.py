@@ -15,7 +15,7 @@ from pathlib import Path
 
 import dreamer
 from dreamer import operators
-from dreamer import tracer
+from dreamer import timeline, tracer
 
 FORMAT = 1
 ENTRY = "project.json"
@@ -88,8 +88,8 @@ def _check_block(i, block, catalogue):
     def fail(message):
         raise ValueError(f"Block {i}: {message}")
 
-    if not isinstance(block, dict) or set(block) - {*GEOMETRY, "type", "params", "hidden", "bypass", "name", "page"}:
-        fail("expected type, x, y, width and optional params, hidden, bypass, name, page")
+    if not isinstance(block, dict) or set(block) - {*GEOMETRY, "type", "params", "hidden", "bypass", "name", "page", "clip"}:
+        fail("expected type, x, y, width and optional params, hidden, bypass, name, page, clip")
     if block.get("type") not in list(catalogue):
         fail(f"unknown type {block.get('type')!r}")
     if not all(type(block.get(k)) is int and 0 <= block[k] <= 65535 for k in GEOMETRY) \
@@ -100,6 +100,11 @@ def _check_block(i, block, catalogue):
     if not all(_label(block[k]) for k in ("name", "page") if k in block):
         fail("name and page are 1 to 32 printable characters")
     tracer.check_params(block.get("params", {}), catalogue[block["type"]]["params"], f"Block {i}")
+    if "clip" in block:
+        try:
+            timeline.validate(block["clip"])
+        except ValueError as exc:
+            fail(str(exc))
 
 
 def _world(i, params, inputs):
@@ -236,7 +241,9 @@ def evaluate(blocks, only=None):
         if kind != "timeline":
             values[i] = kind, value
         elif scenes is None:
-            scenes = value
+            # The clip of a block says how the timeline plays it.
+            scenes = [dict(v, clip=blocks[n]["clip"]) if blocks[n].get("clip") else v
+                      for v, n in zip(value, inputs[i])]
         else:
             raise ValueError("A page allows only one timeline")
     return values, scenes
@@ -309,9 +316,11 @@ def from_project(project):
     blocks = []
     for i, scene in enumerate(scenes):
         row = depth - len(scene["ops"])
+        clip = {"clip": scene["clip"]} if scene.get("clip") else {}
         blocks.append(dict(type=scene["source"], x=4*i, y=row, width=4))
         blocks += [dict(type=op["type"], x=4*i, y=row+n, width=4, params=dict(amount=op["amount"]))
                    for n, op in enumerate(scene["ops"], 1)]
+        blocks[-1].update(clip)
     blocks.append(dict(type="timeline", x=0, y=depth+1, width=4*len(scenes)))
     settings = {k: project[k] for k in (*SETTINGS, "score") if k in project}
     return dict(format=FORMAT, **settings, blocks=blocks)

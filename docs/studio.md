@@ -57,7 +57,13 @@ The list left of the blocks holds the pages. Give a block a **name** in its para
 
 ## Parameters and animation
 
-Select one block to edit its values. **×** restores a default. Colours have a picker. **~** animates a value: it gets a table of keyframes, and changing the value afterwards sets a key at the playhead. **linear** switches off the easing, **loop s** repeats the keys. Key times count from the start of the scene.
+Select one block to edit its values. **×** restores a default. Colours have a picker. **~** animates a value: it gets a table of keyframes, and changing the value afterwards sets a key at the playhead. The list next to it sets the way between keys: `ease`, `linear`, `smooth` (through the keys without stopping) or `step`, **loop s** repeats the keys. Key times count from the start of the scene.
+
+**Edit curve** opens the **Curves** tab. Drag keys to move them (Ctrl keeps the time), double click to add one, **Delete** removes it, the wheel zooms time, Ctrl+wheel zooms values and **F** shows everything. Clicking the empty area moves the playhead.
+
+## Timeline
+
+The bar at the bottom shows one clip per scene with bar numbers above. Click to move the playhead and select the block of the clip, drag a cut to move it, it snaps to half beats. A block read by the `timeline` block also has **length**, **fade**, **speed** and **from** (start time inside the scene) in its parameters. Videos follow these settings. Executables cannot be exported from a demo with clips.
 
 ## Preview and camera
 

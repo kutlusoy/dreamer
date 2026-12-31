@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from dreamer import score, instruments, tracer
+from dreamer import score, instruments, timeline, tracer
 
 EFFECTS = {"tunnel": "tunnel|warp", "aurora": "aurora|polarlicht|welle|wave",
            "orbit": "orbit|planet|eclipse|finsternis"}
@@ -67,8 +67,10 @@ def validate(d):
         traced = isinstance(node, dict) and node.get("source") == "trace"
         if traced:
             tracer.validate(node.get("world"))
+        if isinstance(node, dict) and "clip" in node:
+            timeline.validate(node["clip"])
         if (not isinstance(node, dict)
-                or set(node) != {"source", "ops"} | ({"world"} if traced else set())
+                or set(node) - {"clip"} != {"source", "ops"} | ({"world"} if traced else set())
                 or node["source"] not in [*EFFECTS, "trace"]
                 or not isinstance(node["ops"], list) or len(node["ops"]) > 12):
             raise ValueError("Expected a source and up to 12 operators per scene")
@@ -80,8 +82,8 @@ def validate(d):
 
 
 def video_only(d):
-    """3D scenes have no counterpart in the native player."""
-    return any(stack(s)["source"] == "trace" for s in d["scenes"])
+    """3D scenes and timeline clips have no counterpart in the native player."""
+    return any(stack(s)["source"] == "trace" or timeline.clip_of(s) for s in d["scenes"])
 
 
 def apply_ops(image, ops):
@@ -139,19 +141,24 @@ def soundtrack(d, path):
 
 def frame(d, w, h, t):
     sin, cos, exp = np.sin, np.cos, np.exp
-    b = t*d["bpm"]/60
-    pulse = exp(-6*(b%1))
-    pos = t/d["seconds"]*len(d["scenes"])
-    node = stack(d["scenes"][int(pos)])
+    index, begin, slot = timeline.locate(d["scenes"], d["seconds"], t)
+    node = stack(d["scenes"][index])
     scene = node["source"]
+    clip = timeline.clip_of(node)
+    inside = t - begin
+    fade = clip.get("fade")
     if scene == "trace":
-        slot = d["seconds"]/len(d["scenes"])
-        local = (pos - int(pos))*slot
+        local = timeline.local_time(node, inside)
         output = tracer.frame(node["world"], local, w, h, d["seed"] + round(t*1000))
-        gain = min(1, local*2, (slot - local)*2)
+        gain = timeline.gain(inside, slot, fade, .5)
         if gain < 1:
             output = (output*np.float32(max(0, gain))).astype("uint8")
         return apply_ops(output, node["ops"]).tobytes()
+    visible = timeline.gain(inside, slot, fade, slot/14)
+    if "speed" in clip or "start" in clip:
+        t = timeline.local_time(node, inside)
+    b = t*d["bpm"]/60
+    pulse = exp(-6*(b%1))
     a = .35*t + d["seed"]%100
     c, e = np.array(COLORS[d["palette"]], dtype="f")
     output = np.empty((h,w,3), dtype="uint8")
@@ -183,7 +190,7 @@ def frame(d, w, h, t):
             light += (y>.24*x-(R>0)*2)*exp(-13*abs(ring-.92))*(.6+.4*cos(94*ring-4*b))
             hue = .5+.5*cos(angle+a)
         stars = np.maximum(0, sin(x*391+y*127)*cos(x*79-y*433)-.996)*180
-        gain = min(1, (pos%1)*14, (1-pos%1)*14)
+        gain = visible
         rgb = c+(e-c)*hue[...,None]
         intensity = (light*(1+.35*pulse)+stars+.045*exp(-r))*gain
         output[i:i+128] = np.clip(rgb*intensity[...,None]+[3,4,13],0,255)
