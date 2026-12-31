@@ -25,7 +25,7 @@ def validate(score):
         raise ValueError("Expected levels, chords, melody and events")
     if score.get("style", "original") not in tuple(choir.STYLES):
         raise ValueError("Unknown musical style")
-    if score.get("vocal_engine", "classic") not in ("classic", "piper-world"):
+    if score.get("vocal_engine", "classic") not in ("classic", "piper-world", "kokoro"):
         raise ValueError("Unknown vocal engine")
     instruments.validate(score)
     levels = score["levels"]
@@ -177,9 +177,10 @@ def vocals(project, score):
     cache = {}
     style = choir.STYLES[score.get("style", "original")]
     performer = None
-    if score.get("vocal_engine") == "piper-world" and score["events"]:
-        from dreamer.expressive import Performer
-        performer = Performer(RATE)
+    engine = score.get("vocal_engine", "classic")
+    if engine != "classic" and score["events"]:
+        from dreamer import expressive
+        performer = (expressive.Kokoro if engine == "kokoro" else expressive.Performer)(RATE)
     for e in score["events"]:
         start = round(e["beat"]*samples)
         count = min(round(e["beats"]*samples), len(track)-start)
@@ -194,6 +195,8 @@ def vocals(project, score):
         note = e["note"] if e["mode"] == "sing" else None
         if note is not None:
             count = max(1, round(count*min(1, style.gate*gate)))
+        if engine == "kokoro":
+            key = (e["text"], e.get("voice", "female"))
         if performer:
             x = performer.render(key, count, note, register, style.vibrato*vibrato)
         else:

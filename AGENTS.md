@@ -80,4 +80,4 @@ Available IDs include violin, viola, cello, double_bass, harp, strings, grand_pi
 
 For a requested executable deliver the .dreamer file and run python -m dreamer.native scene.dreamer demo.exe --target windows for Windows x64 or python -m dreamer.native scene.dreamer demo for the local Unix host. Report measured file size and playback dependencies. If the user sets a size budget, check the actual binary. Vocals add about 4250 bytes per occupied second. Do not silently drop requested parts to meet a budget.
 
-For local Python renders only, requests for Piper can set score.vocal_engine to "piper-world" after configuring the optional dependencies and voice files in docs/choir.md. Otherwise omit this field.
+For local Python renders, score.vocal_engine "kokoro" gives natural speech and clearer singing once `python -m dreamer.voices fetch` has run (docs/choir.md). Prefer it when the files are present. Requests for Piper can set score.vocal_engine to "piper-world" after configuring the optional dependencies and voice files in docs/choir.md. Otherwise omit this field.

@@ -212,7 +212,7 @@ class Studio(QMainWindow):
         vocals = QVBoxLayout(voice)
         engine = row(vocals)
         engine.addWidget(QLabel("Vocal engine"))
-        self.vocal_engine = choice(engine, ("classic", "piper-world"))
+        self.vocal_engine = choice(engine, ("classic", "kokoro", "piper-world"))
         self.vocal_engine.textActivated.connect(self.change_engine)
         engine.addStretch()
         self.events = QTableWidget(0, 8)

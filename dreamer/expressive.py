@@ -1,31 +1,40 @@
-"""Experimental local speech and sustained-note rendering."""
+"""Local neural speech and sustained-note rendering."""
 import os
 from functools import lru_cache
 
 import numpy as np
 
+from dreamer import voices
+
+
+def _world():
+    try:
+        import pyworld
+        from scipy.signal import resample_poly
+    except ImportError as exc:
+        raise RuntimeError("Install the voice packages: pip install -r packaging/voice-requirements.txt") from exc
+    return pyworld, resample_poly
+
 
 class Performer:
+    """Speaks and sings with a neural voice. A key is (text, voice of the event, model)."""
+
     def __init__(self, rate):
-        try:
-            import pyworld
-            from piper import PiperVoice
-            from scipy.signal import resample_poly
-        except ImportError as exc:
-            raise RuntimeError("Install the optional Piper, pyworld and scipy dependencies") from exc
-        self.world = pyworld
-        self.load = PiperVoice.load
-        self.resample = resample_poly
+        self.world, self.resample = _world()
         self.rate = rate
         self.models = {}
         self.source = lru_cache(maxsize=12)(self._source)
 
     def _source(self, text, model):
+        try:
+            from piper import PiperVoice
+        except ImportError as exc:
+            raise RuntimeError("Install the optional Piper, pyworld and scipy dependencies") from exc
         if model not in self.models:
             name = "DREAMER_PIPER_" + model.upper()
             if not os.getenv(name):
                 raise ValueError(f"Set {name} to a local Piper ONNX voice file")
-            self.models[model] = self.load(os.environ[name], use_cuda=False)
+            self.models[model] = PiperVoice.load(os.environ[name], use_cuda=False)
         voice = self.models[model]
         sr = voice.config.sample_rate
         chunks = [c.audio_float_array for c in voice.synthesize(text)]
@@ -73,3 +82,22 @@ class Performer:
         if not np.isfinite(sung).all():
             raise ValueError("WORLD produced invalid audio")
         return self.resample(sung, self.rate, sr)[:count]
+
+
+class Kokoro(Performer):
+    """Keys are (text, voice of the event)."""
+
+    def _source(self, text, voice):
+        return voices.speak(text, voice)
+
+    def render(self, key, count, note, register, depth):
+        if note is not None:
+            # Each voice has its own timbre, so the spectrum is only shifted a little.
+            gentle = register and register._replace(formant=register.formant**.5)
+            return super().render(key, count, note, gentle, depth)
+        x, sr = self.source(*key)
+        # Speak faster rather than losing the end of the sentence.
+        need = len(x)*self.rate/sr/count
+        if need > 1.02:
+            x, sr = voices.speak(*key, round(min(1.5, need*1.04), 2))
+        return self.resample(x, self.rate, sr)[:count]

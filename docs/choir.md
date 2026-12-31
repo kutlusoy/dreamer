@@ -45,10 +45,24 @@ In **Mixer & notes**, select a musical style and click **Apply arrangement**. Th
 
 These presets use Dreamer's electronic instruments. They approximate arrangement and vocal phrasing rather than simulating acoustic orchestras. JSON stores the style and the editable backing patterns separately. For hand-authored projects, changing the style field alone changes phrasing and preserves written patterns.
 
-## Experimental CPU voices
+## Natural voices with Kokoro
 
-In a local Python environment install the base requirements and run
-`python -m pip install -r packaging/voice-requirements.txt`.
+The `kokoro` engine speaks with the open Kokoro-82M model on the CPU and sounds far more natural than `classic`. Install the packages and download the model once, about 330 MB.
+
+```sh
+python -m pip install -r packaging/voice-requirements.txt
+python -m dreamer.voices fetch
+```
+
+Then select **Vocal sequencer → Vocal engine → kokoro** or set `score.vocal_engine` to `"kokoro"`. The files go to `~/.cache/dreamer/kokoro`, set `DREAMER_KOKORO` to use another folder. After the download no network is needed, and speech takes about a quarter of its playing time on four cores.
+
+Spoken phrases keep their natural melody. One that does not fit its length is spoken faster, so give it enough beats. For sung notes WORLD stretches the voiced part of each word to the pitch. That is clearer than `classic` but still a synthetic singer: use one syllable per note. Female and mezzo, soprano use the voice af_heart, male, tenor and countertenor am_michael, bass and baritone bm_george, alto and contralto bf_emma.
+
+The model weights are Apache 2.0, kokoro-onnx is MIT, the phonemizer and eSpeak NG it uses are GPL. Container and packaged desktop builds contain neither packages nor model. Projects that use `kokoro` need them to render.
+
+## Experimental Piper voices
+
+Install the packages as above.
 Building pyworld from source may require a C++ compiler. Choose licensed English
 [Piper voices](https://huggingface.co/rhasspy/piper-voices) with matching
 `.onnx.json` files next to each `.onnx`. Set the environment before launching Studio or the CLI.
