@@ -80,18 +80,7 @@ class Studio(QMainWindow):
         brand = QLabel("Dreamer")
         brand.setObjectName("brand")
         bar.addWidget(brand)
-        self.prompt = QLineEdit()
-        self.prompt.setPlaceholderText("Describe a demo, for example: 12 seconds neon tunnel aurora orbit echo 120 BPM")
-        bar.addWidget(self.prompt, 1)
-        self.engine = choice(bar, ["Keywords", "Ollama"])
-        self.model = QLineEdit()
-        self.model.setPlaceholderText("Local model name")
-        self.model.hide()
-        self.engine.currentIndexChanged.connect(lambda i: self.model.setVisible(bool(i)))
-        bar.addWidget(self.model)
-        button(bar, "Compose", self.compose).setObjectName("accent")
-        self.prompt.returnPressed.connect(self.compose)
-        bar.addSpacing(18)
+        bar.addStretch()
         self.fields = {}
         for key, width in (("seconds", 52), ("bpm", 52), ("seed", 92)):
             bar.addWidget(QLabel(key))
@@ -734,13 +723,6 @@ class Studio(QMainWindow):
             self.seek.blockSignals(False)
             self.position(ms)
 
-    def compose(self):
-        prompt, model = self.prompt.text(), self.model.text()
-        if self.engine.currentIndex():
-            self.work("Composing", lambda: score.generate(prompt, model), self.replace)
-        else:
-            self.replace(dreamer.plan(prompt))
-
     def replace(self, d):
         try:
             new = document.from_project({"score": score.default(), **d})
@@ -765,7 +747,6 @@ class Studio(QMainWindow):
         self.shown = None
         self.set_page(new, chosen=())
         self.path, self.saved = path, new
-        self.prompt.clear()
         self.image.view = None
         self.refresh()
 

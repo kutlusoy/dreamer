@@ -2,7 +2,7 @@
 
 ![Dreamer Studio desktop editor](images/studio.png)
 
-Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. The keyword composer, editing and rendering work offline.
+Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. Editing and rendering work offline.
 
 To run from source, use Python 3.10–3.13 and run these commands inside the project directory.
 
@@ -79,31 +79,13 @@ Showing a shape, material or move block renders just those shapes with an automa
 
 Scrub or play from the timeline. **File** exports MP4 at 1280×720 and 30 fps, WAV, or an executable. Executables are not available for 3D scenes. For other sizes use the command line.
 
-## Compose a music video from one prompt
+## Sound
 
-Type a description into the field at the top and click **Compose**. This replaces the page, Undo brings the old one back. Without a model the keyword composer understands lines such as `12 seconds ice orbit tunnel mirror echo 120 BPM`.
-
-For free-form descriptions, start Ollama on this computer with a locally installed text model. In Studio select **Ollama**, enter the model name exactly as listed by `ollama list`, and click **Compose**. Try this prompt.
-
-> Create a 24-second ice-blue music video at 100 BPM. Start with a spoken welcome over an orbit scene. Write an original four-word sung refrain and harmonize the final word. Switch to an aurora for the refrain. Use a gentle bass and quiet lead.
-
-Studio sends the prompt and project instructions to `127.0.0.1:11434`. Use a local model for offline operation. This generates a new project each time. Model quality varies. Dreamer validates the JSON before replacing the current project. If validation fails, simplify the prompt or try another model.
-
-Without a model, select **Keywords** and enter this exact example using straight double quotes.
-
-```text
-8 seconds ice orbit aurora 120 BPM say "Welcome to Dreamer" sing "We are the dreamers"
-```
-
-Keywords place spoken phrases and sung words sequentially on a preset melody. For an arranged example, open [song.dreamer](../examples/song.dreamer). The **Mixer** and **Vocal sequencer** tabs let you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent.
+The **Mixer** and **Vocal sequencer** tabs let you adjust the mix, repeating bass and melody patterns, and each vocal event. Beat 0 is the beginning. Length is in beats. MIDI 60 is middle C. Overlap sung events to create harmonies. Spoken phrases stop at the end of their allotted time. Events beyond the project duration are silent. For an arranged example, open [song.dreamer](../examples/song.dreamer).
 
 ### Solo, duet and choir
 
-Open [ensemble.dreamer](../examples/ensemble.dreamer) to hear two spoken lines (0–4 s), two sung solos (4–8 s), a duet (8–12 s) and a four-part choir (12–16 s). For a quick keyword sketch use:
-
-```text
-12 seconds orbit male say "Can you hear me" female say "Yes" male sing "One" female sing "Two" duet "We rise" choir "We are one"
-```
+Open [ensemble.dreamer](../examples/ensemble.dreamer) to hear two spoken lines (0–4 s), two sung solos (4–8 s), a duet (8–12 s) and a four-part choir (12–16 s).
 
 In **Vocal sequencer**, choose a preset and use **+ Voice at playhead** or select one note and click **Revoice selected**. Each generated part has its own row. Edit Voice, MIDI, Level %, English text, Beat and Length independently. The duet places a second note five semitones below the lead. See [choir profiles and musical styles](choir.md) for individual registers, custom ensembles and the Nuance menu. Overlapping parts are mixed before native compression, so adding parts within the same active seconds costs little extra file space. Older projects default to the female voice at 100% event level.
 

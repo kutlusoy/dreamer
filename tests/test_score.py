@@ -1,5 +1,3 @@
-import io
-import json
 import tempfile
 import unittest
 import wave
@@ -29,15 +27,6 @@ class ScoreTests(unittest.TestCase):
         self.assertNotIn("score", d)
         with self.assertRaises(ValueError):
             score.validate(score.default() | {"melody": []})
-
-    def test_local_model(self):
-        d = document.read_project("examples/song.dreamer")
-        with patch("dreamer.score.build_opener") as client:
-            client.return_value.open.return_value = io.BytesIO(
-                json.dumps({"response": json.dumps(d)}).encode())
-            result = score.generate("Make a song", "test:1")
-        dreamer.validate(result)
-        self.assertEqual(result, d)
 
     def test_vocal_timing(self):
         d = dreamer.plan('2 seconds 120 BPM sing "Dream"')

@@ -166,9 +166,9 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(s.page["blocks"][camera]["params"]["fov"]["curve"], "smooth")
 
     def test_sound_edits_stay_on_the_page(self):
+        import dreamer
         s = self.window
-        s.prompt.setText('2 seconds tunnel orbit sing "Dream"')
-        s.compose()
+        s.replace(dreamer.plan('2 seconds tunnel orbit sing "Dream"'))
         blocks = s.page["blocks"]
         s.events.item(0, 4).setText("63")
         self.assertEqual(s.page["score"]["events"][0]["note"], 63)

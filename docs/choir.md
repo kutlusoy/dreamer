@@ -2,7 +2,7 @@
 
 ![Dreamer vocal sequencer showing eight independently editable parts](images/choir.png)
 
-Open [choir.dreamer](../examples/choir.dreamer) in Studio or use the keyword composer.
+Open [choir.dreamer](../examples/choir.dreamer) in Studio.
 
 ```text
 12 seconds baroque crescendo satb "Hear the light"
@@ -33,7 +33,7 @@ The choir and SATB presets use soprano, alto, tenor and bass. SSAA distributes f
 
 The Nuance menu applies one expression per event. Piano and forte change level and vibrato. Crescendo and diminuendo shape volume over the note. Staccato shortens the sung note. Legato softens the edges and extends the gate up to the written length. Straight removes vibrato. Natural uses the style defaults. For a swell over several words, increase Level % across rows.
 
-In **Mixer & notes**, select a musical style and click **Apply arrangement**. This replaces instrumental levels, bass offsets and repeating melody. It preserves project tempo, lyrics, notes and voice level. The keyword composer uses the following default tempos unless you specify BPM.
+In **Mixer & notes**, select a musical style and click **Apply arrangement**. This replaces instrumental levels, bass offsets and repeating melody. It preserves project tempo, lyrics, notes and voice level. Keywords on the command line (`--prompt`) use the following default tempos unless you specify BPM.
 
 | Preset | BPM | Character |
 | --- | ---: | --- |
