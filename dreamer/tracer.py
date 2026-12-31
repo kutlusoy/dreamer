@@ -8,7 +8,7 @@ import numpy as np
 
 from dreamer import cpp, meshes, textures
 
-SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb", "mesh"]
+SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb", "mesh", "particles", "light"]
 PATTERNS = ["none", "checker", "noise", "stripes", "windows"]
 QUALITY = dict(draft=dict(samples=8, denoise=1), standard=dict(samples=32, denoise=.6),
                photo=dict(samples=256, denoise=0))
@@ -46,6 +46,21 @@ PARAMS = {
             blend=_number(.05, 0, 10, "How softly it melts into the other limbs of its body."),
             body=_whole(0, 0, 999, "Limbs with the same number form one skin.")),
         "torus": dict(_PLACEMENT, tube=_number(.25, .002, 1, "Tube radius relative to the ring.")),
+        "particles": dict(
+            _PLACEMENT,
+            count=_whole(200, 1, 2000, "Number of particles."),
+            velocity=_vector([0, 2, 0], -100, 100, "Start speed in units per second."),
+            spread=_number(.8, 0, 100, "Random part of the start speed."),
+            gravity=_number(1.5, -100, 100, "Pull downwards."),
+            life=_number(2, .05, 600, "Seconds until a particle starts over."),
+            radius=_number(.05, .002, 100, "Size at birth."),
+            radius_end=_number(.02, .002, 100, "Size at death."),
+            seed=_whole(1, 0, 9999, "Another spray for every number.")),
+        "light": dict(
+            position=_vector([0, 4, 0], -1000, 1000, "Center of the lamp."),
+            color=_vector([1, .9, .75], 0, 1, "Color of the light."),
+            strength=_number(20, 0, 100, "Brightness, animate it for flashes."),
+            radius=_number(.3, .002, 100, "Size of the glowing ball, larger gives softer shadows.")),
     },
     "material": dict(
         color=_vector([.8, .8, .8], 0, 1, "Base color as red, green, blue."),
@@ -105,8 +120,8 @@ def _check_value(spec, value, where):
             return isinstance(x, list) and len(x) == 3 and all(map(number, x))
         return number(x)
 
-    if spec["type"] == "text":
-        valid = type(value) is str and len(value) <= 32 and value.isprintable()
+    if spec["type"] in ("text", "string"):
+        valid = type(value) is str and len(value) <= spec.get("length", 32) and value.isprintable()
     elif spec["type"] == "choice":
         valid = value in spec["choices"]
     elif spec["type"] == "int":
@@ -123,7 +138,7 @@ def _check_value(spec, value, where):
     else:
         valid = plain(value)
     if not valid:
-        hint = spec.get("choices") or ("a short text" if spec["type"] == "text"
+        hint = spec.get("choices") or ("a short text" if spec["type"] in ("text", "string")
                                        else f"{spec['type']} in {spec['min']}..{spec['max']}")
         raise ValueError(f"{where} needs {hint}")
 
@@ -191,7 +206,8 @@ def validate(world):
         for key in ("texture", "height"):
             if key in item:
                 textures.validate(item[key])
-        copies = 1
+        copies = item["params"].get("count", PARAMS["shape"]["particles"]["count"]["default"]) \
+            if item["shape"] == "particles" else 1
         for step in item["steps"]:
             if not isinstance(step, dict) or set(step) != {"type", "params"} \
                     or step["type"] not in ("move", "repeat"):
@@ -269,6 +285,10 @@ def placements(item, time):
     p = _resolve(item["params"], PARAMS["shape"][item["shape"]], time)
     if item["shape"] == "limb":
         result = [(np.eye(3), np.zeros(3))]
+    elif item["shape"] == "light":
+        result = [(np.eye(3)*p["radius"], np.array(p["position"], float))]
+    elif item["shape"] == "particles":
+        result = _spray(p, time)
     else:
         result = [(_rotation(p["rotation"]) @ np.diag(p["size"]), np.array(p["position"], float))]
     for step in item["steps"]:
@@ -284,6 +304,18 @@ def placements(item, time):
                 copies += [(turn @ m, turn @ (c + offset*i)) for m, c in result]
             result = copies
     return result
+
+
+def _spray(p, time):
+    """Particles born one after another in a box, flying until their life ends."""
+    random = np.random.default_rng(p["seed"]).random((p["count"], 7))
+    age = (time + random[:, 0]*p["life"]) % p["life"]
+    start = (random[:, 1:4]*2 - 1)*np.array(p["size"]) @ _rotation(p["rotation"]).T
+    speed = np.array(p["velocity"]) + (random[:, 4:7]*2 - 1)*p["spread"]
+    where = np.array(p["position"]) + start + speed*age[:, None]
+    where[:, 1] -= .5*p["gravity"]*age**2
+    radius = p["radius"] + (p["radius_end"] - p["radius"])*age/p["life"]
+    return [(np.eye(3)*r, c) for r, c in zip(radius, where)]
 
 
 def scene_text(world, time, width, height, seed):
@@ -326,6 +358,9 @@ def scene_text(world, time, width, height, seed):
 
     for item in world["objects"]:
         m = _resolve(item["material"], PARAMS["material"], time)
+        if item["shape"] == "light":
+            lamp = _resolve(item["params"], PARAMS["shape"]["light"], time)
+            m.update(color=lamp["color"], emission=lamp["strength"], pattern="none")
         # A mesh row carries the number of its mesh in place of the tube radius.
         tube = form(item) if item["shape"] == "mesh" else value_at(item["params"].get("tube", .25), time)
         limb = item["shape"] == "limb"
@@ -340,7 +375,8 @@ def scene_text(world, time, width, height, seed):
                                 bone["body"], 0, 0]
             else:
                 frame_values = [*matrix.T.flat, *position]
-            rows.append([SHAPES.index(item["shape"]), tube, *frame_values,
+            kind = "sphere" if item["shape"] in ("particles", "light") else item["shape"]
+            rows.append([SHAPES.index(kind), tube, *frame_values,
                          *m["color"], *m["color2"], m["roughness"], m["metallic"], m["glass"],
                          m["ior"], m["emission"], PATTERNS.index(m["pattern"]), m["pattern_scale"], m["wet"], m["steady"],
                          *maps])

@@ -125,7 +125,7 @@ def _world(i, params, inputs):
 def _evaluate(i, block, spec, inputs):
     """Output of one block as a (kind, value) pair."""
     kind, params = block["type"], block.get("params", {})
-    if spec["category"] == "shape":
+    if spec["category"] == "shape" or kind == "light":
         return "object", [dict(shape=kind, params=params, material={}, steps=[])]
     if kind in ("camera", "sky"):
         return kind, params
@@ -147,7 +147,8 @@ def _evaluate(i, block, spec, inputs):
             raise ValueError(f"Block {i}: material reads shapes and up to two textures")
         extra = dict(zip(("texture", "height"), bitmaps))
         return "object", [dict({k: v for k, v in shape.items() if k not in ("texture", "height")},
-                               material=params, **extra) for _, value in rest for shape in value]
+                               material=params, **extra) if shape["shape"] != "light" else shape
+                          for _, value in rest for shape in value]
     if kind == "render":
         return "picture", dict(source="trace", world=_world(i, params, inputs), ops=[])
     expected = "object" if spec["category"] == "modify" else "picture"
@@ -162,14 +163,20 @@ def _evaluate(i, block, spec, inputs):
     if spec["category"] == "effect":
         parent = inputs[0][1]
         amount = params.get("amount", spec["params"]["amount"]["default"])
-        return "picture", dict(parent, ops=parent["ops"] + [dict(type=kind, amount=amount)])
+        op = dict(type=kind, amount=amount)
+        if kind not in dreamer.OPERATORS:
+            op["params"] = {k: v for k, v in params.items() if k != "amount"}
+        if kind == "layer":
+            op["other"] = inputs[1][1]
+        return "picture", dict(parent, ops=parent["ops"] + [op])
     return "timeline", [value for _, value in inputs]
 
 
 def _meshed(i, shape, kind, params, bitmaps):
     """The shape as a mesh with one more operator. Its placement stays."""
-    if shape["shape"] == "limb":
-        raise ValueError(f"Block {i}: limbs have no mesh")
+    if shape["shape"] in ("limb", "particles", "light"):
+        names = dict(limb="limbs have", particles="particles have", light="lights have")
+        raise ValueError(f"Block {i}: {names[shape['shape']]} no mesh")
     place = dict(shape["params"])
     if "mesh" in shape:
         source = shape["mesh"]
@@ -341,7 +348,10 @@ def from_project(project):
         row = depth - len(scene["ops"])
         clip = {"clip": scene["clip"]} if scene.get("clip") else {}
         blocks.append(dict(type=scene["source"], x=4*i, y=row, width=4))
-        blocks += [dict(type=op["type"], x=4*i, y=row+n, width=4, params=dict(amount=op["amount"]))
+        if any("other" in op for op in scene["ops"]):
+            raise ValueError("Layered scenes cannot be turned back into blocks")
+        blocks += [dict(type=op["type"], x=4*i, y=row+n, width=4,
+                        params=dict(op.get("params", {}), amount=op["amount"]))
                    for n, op in enumerate(scene["ops"], 1)]
         blocks[-1].update(clip)
     blocks.append(dict(type="timeline", x=0, y=depth+1, width=4*len(scenes)))

@@ -59,6 +59,10 @@ The list left of the blocks holds the pages. Give a block a **name** in its para
 
 Put a mesh block under a shape, for example `box`, `extrude`, `subdivide`. Double click any of them to look at that stage.
 
+## Effects, text, particles and lights
+
+Effect blocks go between a picture and the `timeline`. Use `text` for titles and `layer` to mix two pictures. `particles` sits in the Shape menu, `light` in the Scene menu.
+
 ## Parameters and animation
 
 Select one block to edit its values. **×** restores a default. Colours have a picker. **~** animates a value: it gets a table of keyframes, and changing the value afterwards sets a key at the playhead. The list next to it sets the way between keys: `ease`, `linear`, `smooth` (through the keys without stopping) or `step`, **loop s** repeats the keys. Key times count from the start of the scene.

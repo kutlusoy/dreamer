@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDoubleSpinBo
 
 from dreamer import document, operators, page as pages, timeline, tracer
 
-COLOR_PARAMS = {"color", "color0", "color1", "joint", "color2", "sun_color", "zenith", "horizon"}
+COLOR_PARAMS = {"color", "tint", "color0", "color1", "joint", "color2", "sun_color", "zenith", "horizon"}
 
 
 def _spin(spec):
@@ -109,12 +109,13 @@ class Inspector(QScrollArea):
             box.setKeyboardTracking(False)
             box.valueChanged.connect(lambda value, k=key: self.change_block(**{k: value}))
             line.addWidget(box)
-            self.fields[key] = box
+            # Parameters may be called x or y too, so the block's own fields carry an @.
+            self.fields["@" + key] = box
         for key in ("bypass", "hidden"):
             box = QCheckBox(key)
             box.clicked.connect(lambda value, k=key: self.change_block(**{k: value}))
             line.addWidget(box)
-            self.fields[key] = box
+            self.fields["@" + key] = box
         line = QHBoxLayout()
         layout.addLayout(line)
         label = QLabel("name")
@@ -170,7 +171,13 @@ class Inspector(QScrollArea):
         label.setToolTip(spec["description"])
         line.addWidget(label)
         widgets = []
-        if spec["type"] == "text":
+        if spec["type"] == "string":
+            box = QLineEdit()
+            box.setMaxLength(spec["length"])
+            box.editingFinished.connect(lambda b=box, n=name: self.write(n, b))
+            line.addWidget(box, 1)
+            widgets = [box]
+        elif spec["type"] == "text":
             box = QComboBox()
             box.addItems(sorted(document.named(self.page["blocks"])))
             box.textActivated.connect(lambda text, n=name: self.change(n, text))
@@ -241,7 +248,7 @@ class Inspector(QScrollArea):
             return
         block = self.block()
         for key in ("x", "y", "width"):
-            self.quiet(self.fields[key], block[key])
+            self.quiet(self.fields["@" + key], block[key])
         if not self.fields["name*"].hasFocus() or not self.fields["name*"].isModified():
             self.fields["name*"].setText(block.get("name", ""))
         if "clip:seconds" in self.fields:
@@ -250,12 +257,15 @@ class Inspector(QScrollArea):
                 box = self.fields["clip:" + key]
                 self.quiet(box, float(clip.get(key, box.minimum() if empty < 0 else empty)))
         for key in ("bypass", "hidden"):
-            self.fields[key].setChecked(bool(block.get(key)))
+            self.fields["@" + key].setChecked(bool(block.get(key)))
         for name, spec in self.catalogue[block["type"]]["params"].items():
             stored = block.get("params", {}).get(name, spec["default"])
             value = tracer.value_at(stored, self.time)
             widgets = self.fields[name]
-            if spec["type"] == "text":
+            if spec["type"] == "string":
+                if not widgets[0].hasFocus() or not widgets[0].isModified():
+                    widgets[0].setText(value)
+            elif spec["type"] == "text":
                 widgets[0].setCurrentIndex(widgets[0].findText(value))
             elif spec["type"] == "choice":
                 widgets[0].setCurrentText(value)
@@ -297,6 +307,12 @@ class Inspector(QScrollArea):
         if text != self.block().get("name", ""):
             self.sender_name = "name"
             self.apply(lambda: pages.rename(self.page, self.index, text))
+
+    def write(self, name, field):
+        if self.index is None or not field.isModified():
+            return
+        field.setModified(False)
+        self.change(name, field.text())
 
     def change_block(self, **changes):
         self.sender_name = next(iter(changes))

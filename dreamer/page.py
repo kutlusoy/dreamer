@@ -250,7 +250,7 @@ def framing(objects, time):
     """A camera that sees all shapes except floors."""
     points = []
     for item in objects:
-        if item["shape"] == "plane":
+        if item["shape"] in ("plane", "light"):
             continue
         if item["shape"] == "mesh":
             vertices = meshes.build(tracer.resolve_mesh(item["mesh"], time))[0]
@@ -341,4 +341,10 @@ def render(page, project, shown, time, width, height, samples, view=None):
     world = {**world, "render": still, "camera": camera}
     tracer.validate(world)
     image = tracer.frame(world, local, width, height, page["seed"] + round(time*1000))
-    return apply_ops(image, ops).tobytes(), camera
+
+    def draw(other):
+        single = {**fallback(page), "scenes": [other]}
+        return np.frombuffer(dreamer.frame(single, width, height, time), "uint8").reshape(height, width, 3)
+
+    image = apply_ops(image, ops, time, local, page["bpm"], page["seed"], 1, draw)
+    return image.tobytes(), camera

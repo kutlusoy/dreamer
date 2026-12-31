@@ -241,6 +241,7 @@ class Studio(QMainWindow):
         button(actions, "Remove event", self.delete_event)
         actions.addStretch()
         self.tabs.addTab(voice, "Vocal sequencer")
+        self.closed = False
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(33)
@@ -637,6 +638,8 @@ class Studio(QMainWindow):
             self.draw()
 
     def draw(self):
+        if self.closed:
+            return
         self.wanted = False
         width, height, samples = PREVIEW["Fast" if self.audio or self.image.last else self.quality.currentText()]
         args = (self.page, self.compiled, self.shown, self.seek.value()/1000, width, height, samples,
@@ -784,7 +787,7 @@ class Studio(QMainWindow):
             self.say(self.error)
             return
         if kind == "native" and dreamer.video_only(self.project):
-            self.say("3D scenes and timeline clips render to video only, not to native players")
+            self.say("3D scenes, clips and picture effects render to video only, not to native players")
             return
         ext = (".exe" if target == "windows" or sys.platform == "win32" else "") if kind == "native" else "."+kind
         name, _ = QFileDialog.getSaveFileName(self, "Export to a new file", "dreamer"+ext)
@@ -814,6 +817,7 @@ class Studio(QMainWindow):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             event.ignore()
             return
+        self.closed = True
         self.stop()
         self.timer.stop()
         self.pool.shutdown()

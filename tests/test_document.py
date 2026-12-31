@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 import dreamer
+from dreamer import effects
 from dreamer import document, operators
 
 DEMO = Path("demos/welcome.dreamer")
@@ -41,7 +42,7 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual({k for k, v in catalogue.items() if v["category"] == "source"},
                          set(dreamer.EFFECTS))
         self.assertEqual({k for k, v in catalogue.items() if v["category"] == "effect"},
-                         set(dreamer.OPERATORS))
+                         set(dreamer.OPERATORS) | set(effects.EFFECTS))
 
     def test_errors(self):
         page = document.load(DEMO)

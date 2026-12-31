@@ -63,6 +63,14 @@ A block that the timeline reads may say how it is played: `"clip": {"seconds": 6
 
 The mesh blocks `subdivide`, `extrude`, `twist`, `bend`, `taper` and `displace` read shapes (sphere, box, cylinder, torus, plane) and turn them into polygon meshes. They work in the unit space of the shape, so `position`, `rotation` and `size` of the shape and later `move` and `repeat` blocks apply afterwards. Shapes start coarse: a box has six faces. Add `subdivide` with `smooth` 0 before bending, twisting or displacing to get detail without rounding. A plane becomes a finite square of the given size. `displace` also accepts a texture as height map. Limbs have no mesh. Copies made by `repeat` share one mesh, a scene holds at most 500000 different triangles.
 
+## Effects
+
+Effect blocks work on the finished picture and can be chained, at most 12 per scene. Besides `mirror`, `echo`, `invert` and `scanlines` there are `soften`, `glow`, `grade`, `rays`, `shift`, `vignette`, `pixelate`, `grain`, `text` and `layer`. Their `amount` can be animated, and `beat` lets it flash with the tempo. `text` writes its `string` with a built-in stroke font (letters, digits and punctuation of English, `|` starts a new line), `reveal` types it letter by letter. `layer` reads two pictures and puts the right one on the left one with mode `add`, `screen`, `multiply`, `max` or `mix`. Demos with these newer effects render to video only.
+
+## Particles and lights
+
+`particles` is a shape that sprays `count` small balls from a box of the given `size`: `velocity` plus a random `spread`, `gravity`, `life`, `radius` to `radius_end`. They move with the scene time and can be moved, repeated and given a material like any shape. `light` is a glowing ball with `color`, `strength` and `radius` that lights the shapes around it. A material block leaves lights as they are. The eight lights nearest to the camera target are sampled directly and give the cleanest pictures.
+
 ## Textures
 
 Texture blocks make bitmaps: `flat`, `gradient`, `perlin`, `cell` and `bricks` create one, `blur`, `color`, `hscb`, `rotozoom`, `twirl`, `distort`, `normals`, `merge` and `mask` change or combine them. They follow the operators of Werkkzeug3 and all of them tile.

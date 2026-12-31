@@ -165,6 +165,22 @@ class DesktopTests(unittest.TestCase):
         s.curves.curve.textActivated.emit("smooth")
         self.assertEqual(s.page["blocks"][camera]["params"]["fov"]["curve"], "smooth")
 
+    def test_text_block_parameters(self):
+        from dreamer import page as pages
+        s = self.window
+        s.new()
+        s.set_page(pages.add(s.page, "text", 20, 3)[0])
+        block = len(s.page["blocks"]) - 1
+        s.grid.select({block})
+        fields = s.inspector.fields
+        self.assertEqual((fields["@x"].value(), fields["x"][0].value()), (20, .5))
+        fields["x"][0].setValue(.25)
+        fields["string"][0].setText("HELLO")
+        fields["string"][0].setModified(True)
+        fields["string"][0].editingFinished.emit()
+        changed = s.page["blocks"][block]
+        self.assertEqual((changed["x"], changed["params"]), (20, {"x": .25, "string": "HELLO"}))
+
     def test_sound_edits_stay_on_the_page(self):
         import dreamer
         s = self.window
