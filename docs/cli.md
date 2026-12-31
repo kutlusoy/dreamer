@@ -39,6 +39,6 @@ render(demo, "night.mp4", width=1280, height=720, fps=30)
 
 NumPy processes each frame in strips. Worker threads render frames in parallel while FFmpeg encodes the video. Dreamer picks a worker count based on CPU availability and frame size. Try `--workers 2` to limit memory use on machines with many cores. Higher resolutions and frame rates take longer to render.
 
-Studio and the CLI use the same Python renderer.
+Studio and the CLI use the same Python renderer. Only the Assistant tab of Studio talks to a model server.
 
 Run `python -m unittest` to test prompt parsing, validation and MP4 export.

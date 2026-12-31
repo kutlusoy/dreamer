@@ -22,6 +22,7 @@ from dreamer import cpp, document, native, tracer
 from dreamer import page as pages
 from dreamer import score, choir, timeline
 from dreamer.blockgrid import CATEGORIES, COLORS, BlockGrid
+from dreamer.chat import AssistantPanel
 from dreamer.curves import CurveEditor
 from dreamer.inspector import Inspector
 from dreamer.instrument_editor import InstrumentEditor
@@ -241,6 +242,8 @@ class Studio(QMainWindow):
         button(actions, "Remove event", self.delete_event)
         actions.addStretch()
         self.tabs.addTab(voice, "Vocal sequencer")
+        self.assistant = AssistantPanel(lambda: self.page, self.apply_answer)
+        self.tabs.addTab(self.assistant, "Assistant")
         self.closed = False
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -725,6 +728,10 @@ class Studio(QMainWindow):
             self.seek.setValue(ms)
             self.seek.blockSignals(False)
             self.position(ms)
+
+    def apply_answer(self, new):
+        self.shown, self.grid.chosen = None, set()
+        self.set_page(new)
 
     def replace(self, d):
         try:

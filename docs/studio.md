@@ -2,7 +2,7 @@
 
 ![Dreamer Studio desktop editor](images/studio.png)
 
-Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. Editing and rendering work offline.
+Get the package for your operating system from a successful [Desktop workflow](https://github.com/kutlusoy/dreamer/actions/workflows/desktop.yml). Extract the archive and keep the application folder intact. Start Dreamer.exe on Windows or ./Dreamer inside the Linux folder. Packages are unsigned. The editor runs in a Qt window and starts no web server. Editing and rendering work offline, the Assistant talks to the model server you choose.
 
 To run from source, use Python 3.10–3.13 and run these commands inside the project directory.
 
@@ -78,6 +78,18 @@ The bar at the bottom shows one clip per scene with bar numbers above. Click to 
 Showing a shape, material or move block renders just those shapes with an automatic camera. Camera and sky blocks show the picture of their render block. In a 3D picture drag to orbit, right drag to pan and use the wheel to zoom. This free view is not saved until **Set camera** writes it into the camera block, as a key if the camera is animated.
 
 **Fast**, **Draft** and **Standard** set the preview quality. Playback and dragging always use Fast. 3D previews and exports need g++ when Studio runs from source, packaged editors bring the compiled tracer.
+
+## Assistant with a local model
+
+The **Assistant** tab lets a language model on your computer build and change the demo: blocks, values, clips, music and voices. Nothing is sent anywhere else than the address you enter.
+
+1. Start a model server. [Ollama](https://ollama.com) listens on `http://127.0.0.1:11434`. LM Studio and the llama.cpp server offer the OpenAI compatible interface, choose that kind and check the port.
+2. Press **Find models** and pick one.
+3. Write what you want and press Enter.
+
+Every answer is checked before it is applied. If it does not build, the problem goes back to the model, up to three times. **Undo** takes a change back. A rebuild by the model arranges all blocks anew on one page. Pages with more than 200 blocks can only get new settings and music.
+
+The model needs a context of about 16000 tokens, Studio asks Ollama for that. With other servers set it there. Small models often fail at the format or build dull scenes, models made for code with 14 billion parameters or more do much better.
 
 ## Play and export
 

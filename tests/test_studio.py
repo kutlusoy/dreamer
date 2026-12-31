@@ -181,6 +181,29 @@ class DesktopTests(unittest.TestCase):
         changed = s.page["blocks"][block]
         self.assertEqual((changed["x"], changed["params"]), (20, {"x": .25, "string": "HELLO"}))
 
+    def test_assistant_edits_the_page(self):
+        import json
+        import time
+        s = self.window
+        s.new()
+        panel = s.assistant
+        before = s.page
+        panel.request.setPlainText("faster")
+        panel.send()
+        self.assertIn("Choose a model", panel.log.toPlainText())
+        panel.model.setEditText("tiny:1")
+        answer = json.dumps({"reply": "Now at 150 BPM.", "settings": {"bpm": 150}})
+        with patch("dreamer.assistant.chat", return_value=answer):
+            panel.send()
+            deadline = time.monotonic() + 30
+            while panel.running and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(.02)
+        self.assertEqual(s.page["bpm"], 150)
+        self.assertIn("Now at 150 BPM.", panel.log.toPlainText())
+        s.undo()
+        self.assertEqual(s.page["bpm"], before["bpm"])
+
     def test_sound_edits_stay_on_the_page(self):
         import dreamer
         s = self.window

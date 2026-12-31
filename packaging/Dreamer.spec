@@ -14,7 +14,7 @@ a = Analysis(
     [str(root / 'studio.py')],
     pathex=[str(root)],
     binaries=[(str(tracer), 'tracer')],
-    datas=[(str(root / 'native/player.c'), 'native'), (str(root / 'native/tracer.cpp'), 'native'), (str(root / 'AGENTS.md'), '.'), (str(root / 'LICENSE'), '.')],
+    datas=[(str(root / 'native/player.c'), 'native'), (str(root / 'native/tracer.cpp'), 'native'), (str(root / 'LICENSE'), '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
