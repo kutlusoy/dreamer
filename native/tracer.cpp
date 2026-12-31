@@ -43,7 +43,7 @@ struct Random {
     }
 };
 
-enum Shape { SPHERE, BOX, CYLINDER, TORUS, PLANE, LIMB, BODY };
+enum Shape { SPHERE, BOX, CYLINDER, TORUS, PLANE, LIMB, MESH, BODY };
 
 // A unit primitive placed by the columns a, b, c and the position p.
 struct Object {
@@ -53,6 +53,7 @@ struct Object {
     V a, b, c, p, color, color2;
     V ia, ib, ic, lo, hi;
     std::vector<int> parts;
+    int mesh = -1;
     int map = -1, height = -1;
     float bump = 0;
     V local(V d) const { return {dot(ia, d), dot(ib, d), dot(ic, d)}; }
@@ -131,10 +132,74 @@ void march(int id, V o, V d, Hit& hit) {
     }
 }
 
+// Corner, two edges and three shading normals.
+struct Triangle { V a, e1, e2, n0, n1, n2; };
+struct Mesh { std::vector<Triangle> faces; std::vector<Node> tree; };
+std::vector<Mesh> meshes;
+
+void grow(Mesh& m, int index, int first, int count) {
+    V lo{FAR, FAR, FAR}, hi{-FAR, -FAR, -FAR};
+    for (int i = first; i < first+count; i++) {
+        const Triangle& f = m.faces[i];
+        for (V p : {f.a, f.a+f.e1, f.a+f.e2}) {
+            lo = lower(lo, p);
+            hi = upper(hi, p);
+        }
+    }
+    m.tree[index] = {lo, hi, -1, first, count};
+    if (count <= 4) return;
+    V size = hi-lo;
+    int axis = size.x > size.y && size.x > size.z ? 0 : size.y > size.z ? 1 : 2;
+    int half = count/2;
+    std::nth_element(m.faces.begin()+first, m.faces.begin()+first+half, m.faces.begin()+first+count,
+        [&](const Triangle& a, const Triangle& b) {
+            return a.a[axis]*3 + a.e1[axis] + a.e2[axis] < b.a[axis]*3 + b.e1[axis] + b.e2[axis];
+        });
+    int left = int(m.tree.size());
+    m.tree.resize(left+2);
+    m.tree[index].left = left;
+    grow(m, left, first, half);
+    grow(m, left+1, first+half, count-half);
+}
+
+// Nearest triangle of a mesh in its own space. The ray keeps its parameter t.
+bool strike(const Mesh& m, V o, V d, float& t, V& normal) {
+    V inv{1/d.x, 1/d.y, 1/d.z};
+    int stack[64], top = 0;
+    stack[top++] = 0;
+    bool found = false;
+    while (top) {
+        const Node& node = m.tree[stack[--top]];
+        if (node.left >= 0) {
+            for (int child : {node.left, node.left+1})
+                if (slab(m.tree[child].lo, m.tree[child].hi, o, inv, t) < FAR) stack[top++] = child;
+            continue;
+        }
+        for (int i = node.first; i < node.first+node.count; i++) {
+            const Triangle& f = m.faces[i];
+            V p = cross(d, f.e2);
+            float det = dot(f.e1, p);
+            if (std::fabs(det) < 1e-14f) continue;
+            V s = o - f.a, q = cross(s, f.e1);
+            float u = dot(s, p)/det, v = dot(d, q)/det, root = dot(f.e2, q)/det;
+            if (u < -1e-5f || v < -1e-5f || u+v > 1+1e-5f || root <= 1e-4f || root >= t) continue;
+            t = root;
+            normal = f.n0*(1-u-v) + f.n1*u + f.n2*v;
+            found = true;
+        }
+    }
+    return found;
+}
+
 void intersect(int id, V o, V d, Hit& hit) {
     const Object& s = objects[id];
     if (s.shape == BODY) return march(id, o, d, hit);
     V a = s.local(o-s.p), b = s.local(d), n;
+    if (s.shape == MESH) {
+        float near = hit.t;
+        if (strike(meshes[s.mesh], a, b, near, n)) hit = {near, id, s.normal(n)};
+        return;
+    }
     float t = -1;
     auto take = [&](float root) { if (root > 1e-4f && (t < 0 || root < t)) { t = root; return true; } return false; };
     if (s.shape == SPHERE) {
@@ -705,6 +770,8 @@ int main() {
         s.ic = cross(s.a, s.b)*(1/det);
         V extent{1, 1, 1};
         if (s.shape == TORUS) extent = {1+s.tube, s.tube, 1+s.tube};
+        // The bounds of a mesh are known after its triangles are read.
+        if (s.shape == MESH) s.mesh = int(s.tube);
         V reach{std::fabs(s.a.x)*extent.x + std::fabs(s.b.x)*extent.y + std::fabs(s.c.x)*extent.z,
                 std::fabs(s.a.y)*extent.x + std::fabs(s.b.y)*extent.y + std::fabs(s.c.y)*extent.z,
                 std::fabs(s.a.z)*extent.x + std::fabs(s.b.z)*extent.y + std::fabs(s.c.z)*extent.z};
@@ -727,7 +794,40 @@ int main() {
         image.rgb.resize(size_t(image.size)*image.size*3);
         std::cin.read(reinterpret_cast<char*>(image.rgb.data()), std::streamsize(image.rgb.size()));
     }
+    int forms = 0;
+    std::cin >> forms;
+    if (!std::cin || forms < 0 || forms > count) return 1;
+    meshes.resize(forms);
+    for (Mesh& m : meshes) {
+        int size = 0;
+        std::cin >> size;
+        if (!std::cin || size < 1 || size > 1000000) return 1;
+        std::cin.get();
+        std::vector<float> values(size_t(size)*18);
+        std::cin.read(reinterpret_cast<char*>(values.data()), std::streamsize(values.size()*sizeof(float)));
+        m.faces.resize(size);
+        for (int i = 0; i < size; i++) {
+            const float* f = &values[size_t(i)*18];
+            auto at = [&](int k) { return V{f[3*k], f[3*k+1], f[3*k+2]}; };
+            m.faces[i] = {at(0), at(1)-at(0), at(2)-at(0), at(3), at(4), at(5)};
+        }
+        m.tree.resize(1);
+        m.tree.reserve(2*size_t(size)+2);
+        grow(m, 0, 0, size);
+    }
     if (!std::cin) return 1;
+    for (Object& s : objects) {
+        if (s.shape != MESH) continue;
+        if (s.mesh < 0 || s.mesh >= forms) return 1;
+        const Node& root = meshes[s.mesh].tree[0];
+        V middle = (root.lo+root.hi)*0.5f, half = (root.hi-root.lo)*0.5f;
+        V center = s.p + s.a*middle.x + s.b*middle.y + s.c*middle.z;
+        V reach{std::fabs(s.a.x)*half.x + std::fabs(s.b.x)*half.y + std::fabs(s.c.x)*half.z,
+                std::fabs(s.a.y)*half.x + std::fabs(s.b.y)*half.y + std::fabs(s.c.y)*half.z,
+                std::fabs(s.a.z)*half.x + std::fabs(s.b.z)*half.y + std::fabs(s.c.z)*half.z};
+        s.lo = center-reach;
+        s.hi = center+reach;
+    }
     for (const Object& o : objects)
         if (o.map >= pictures || o.height >= pictures) return 1;
     for (const Object& o : limbs)

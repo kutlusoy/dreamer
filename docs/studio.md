@@ -23,7 +23,7 @@ A block reads the blocks in the row directly above that overlap it, from left to
 
 | Action | Mouse or key |
 | --- | --- |
-| Add a block at the cursor | A or double click, 1 to 8 for one category, or the coloured buttons |
+| Add a block at the cursor | A or double click, 1 to 9 for one category, or the coloured buttons |
 | Select | Click, Shift click toggles, drag on empty space for a frame |
 | Move | Drag or arrow keys |
 | Change the width | Right drag, or drag the right edge |
@@ -54,6 +54,10 @@ The list left of the blocks holds the pages. Give a block a **name** in its para
 | Go to any named block | Shift+G |
 | Step through the load blocks of a block | R |
 | Return from a jump | Backspace |
+
+## Meshes
+
+Put a mesh block under a shape, for example `box`, `extrude`, `subdivide`. Double click any of them to look at that stage.
 
 ## Parameters and animation
 

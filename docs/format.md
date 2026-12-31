@@ -59,6 +59,10 @@ Any block can have a unique `"name"`. A `load` block with `"params": {"from": "w
 
 A block that the timeline reads may say how it is played: `"clip": {"seconds": 6, "fade": 0.5, "speed": 2, "start": 1}`. All four are optional. `seconds` is its length, blocks without one share the rest, and the lengths are scaled to fill the video. `fade` is the fade in and out in seconds, 0 cuts hard. Inside the scene time runs `speed` times as fast and begins at `start`. Demos with clips render to video only.
 
+## Meshes
+
+The mesh blocks `subdivide`, `extrude`, `twist`, `bend`, `taper` and `displace` read shapes (sphere, box, cylinder, torus, plane) and turn them into polygon meshes. They work in the unit space of the shape, so `position`, `rotation` and `size` of the shape and later `move` and `repeat` blocks apply afterwards. Shapes start coarse: a box has six faces. Add `subdivide` with `smooth` 0 before bending, twisting or displacing to get detail without rounding. A plane becomes a finite square of the given size. `displace` also accepts a texture as height map. Limbs have no mesh. Copies made by `repeat` share one mesh, a scene holds at most 500000 different triangles.
+
 ## Textures
 
 Texture blocks make bitmaps: `flat`, `gradient`, `perlin`, `cell` and `bricks` create one, `blur`, `color`, `hscb`, `rotozoom`, `twirl`, `distort`, `normals`, `merge` and `mask` change or combine them. They follow the operators of Werkkzeug3 and all of them tile.

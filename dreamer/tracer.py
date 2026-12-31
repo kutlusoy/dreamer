@@ -6,13 +6,14 @@ import subprocess
 
 import numpy as np
 
-from dreamer import cpp, textures
+from dreamer import cpp, meshes, textures
 
-SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb"]
+SHAPES = ["sphere", "box", "cylinder", "torus", "plane", "limb", "mesh"]
 PATTERNS = ["none", "checker", "noise", "stripes", "windows"]
 QUALITY = dict(draft=dict(samples=8, denoise=1), standard=dict(samples=32, denoise=.6),
                photo=dict(samples=256, denoise=0))
 MAX_OBJECTS = 5000
+MAX_TRIANGLES = 500000
 MAX_KEYS = 4096
 CURVES = ("ease", "linear", "smooth", "step")
 
@@ -36,7 +37,7 @@ _PLACEMENT = dict(
 
 PARAMS = {
     "shape": {
-        "sphere": _PLACEMENT, "box": _PLACEMENT, "cylinder": _PLACEMENT, "plane": _PLACEMENT,
+        "sphere": _PLACEMENT, "box": _PLACEMENT, "cylinder": _PLACEMENT, "plane": _PLACEMENT, "mesh": _PLACEMENT,
         "limb": dict(
             start=_vector([0, 0, 0], -1000, 1000, "First joint."),
             end=_vector([0, 1, 0], -1000, 1000, "Second joint."),
@@ -134,6 +135,39 @@ def check_params(params, specs, where):
         _check_value(specs[name], value, f"{where}: {name}")
 
 
+def check_mesh(recipe, depth=0):
+    keys = {"type", "params", "inputs"}
+    if depth > 32 or not isinstance(recipe, dict) or set(recipe) - {"map"} != keys:
+        raise ValueError("Invalid mesh")
+    kind, inputs = recipe["type"], recipe["inputs"]
+    if kind in meshes.PRIMITIVES:
+        specs = {"tube": PARAMS["shape"]["torus"]["tube"]} if kind == "torus" else {}
+        if inputs != [] or "map" in recipe:
+            raise ValueError("Invalid mesh")
+    elif kind in meshes.OPERATORS:
+        specs = meshes.OPERATORS[kind][1]
+        if not isinstance(inputs, list) or len(inputs) != 1 or "map" in recipe and kind != "displace":
+            raise ValueError("Invalid mesh")
+        check_mesh(inputs[0], depth + 1)
+    else:
+        raise ValueError(f"Unknown mesh operator {kind!r}")
+    check_params(recipe["params"], specs, kind)
+    if "map" in recipe:
+        textures.validate(recipe["map"])
+
+
+def resolve_mesh(recipe, time):
+    """The recipe with all animated values taken at one time."""
+    kind = recipe["type"]
+    specs = meshes.OPERATORS[kind][1] if kind in meshes.OPERATORS else (
+        {"tube": PARAMS["shape"]["torus"]["tube"]} if kind == "torus" else {})
+    result = dict(type=kind, params=_resolve(recipe["params"], specs, time),
+                  inputs=[resolve_mesh(node, time) for node in recipe["inputs"]])
+    if "map" in recipe:
+        result["map"] = recipe["map"]
+    return result
+
+
 def validate(world):
     """Check a world as produced by the page compiler."""
     if not isinstance(world, dict) or set(world) != {"render", "camera", "sky", "objects"}:
@@ -145,12 +179,15 @@ def validate(world):
         raise ValueError(f"A 3D scene needs 1 to {MAX_OBJECTS} shapes")
     total = 0
     for item in objects:
-        if (not isinstance(item, dict) or set(item) - {"texture", "height"} != {"shape", "params", "material", "steps"}
+        if (not isinstance(item, dict) or set(item) - {"texture", "height", "mesh"} != {"shape", "params", "material", "steps"}
+                or ("mesh" in item) != (item["shape"] == "mesh")
                 or item["shape"] not in SHAPES or not isinstance(item["steps"], list)
                 or len(item["steps"]) > 32):
             raise ValueError("Invalid shape")
         check_params(item["params"], PARAMS["shape"][item["shape"]], item["shape"])
         check_params(item["material"], PARAMS["material"], "material")
+        if "mesh" in item:
+            check_mesh(item["mesh"])
         for key in ("texture", "height"):
             if key in item:
                 textures.validate(item[key])
@@ -275,9 +312,22 @@ def scene_text(world, time, width, height, seed):
             images.append(textures.pixels(item[key]))
         return numbers[name]
 
+    shapes, forms = [], {}
+
+    def form(item):
+        recipe = resolve_mesh(item["mesh"], time)
+        name = json.dumps(recipe, sort_keys=True)
+        if name not in forms:
+            forms[name] = len(shapes)
+            shapes.append(meshes.triangles(recipe))
+            if sum(map(len, shapes)) > MAX_TRIANGLES:
+                raise ValueError(f"A 3D scene holds at most {MAX_TRIANGLES} mesh triangles")
+        return forms[name]
+
     for item in world["objects"]:
         m = _resolve(item["material"], PARAMS["material"], time)
-        tube = value_at(item["params"].get("tube", .25), time)
+        # A mesh row carries the number of its mesh in place of the tube radius.
+        tube = form(item) if item["shape"] == "mesh" else value_at(item["params"].get("tube", .25), time)
         limb = item["shape"] == "limb"
         if limb:
             bone = _resolve(item["params"], PARAMS["shape"]["limb"], time)
@@ -300,6 +350,9 @@ def scene_text(world, time, width, height, seed):
     data = ["\n".join(lines).encode() + b"\n"]
     for picture in images:
         data += [f"{len(picture)}\n".encode(), picture.tobytes()]
+    data.append(f"{len(shapes)}\n".encode())
+    for rows in shapes:
+        data += [f"{len(rows)}\n".encode(), rows.tobytes()]
     return b"".join(data)
 
 

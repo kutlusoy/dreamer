@@ -133,6 +133,13 @@ def _evaluate(i, block, spec, inputs):
         if any(k != "bitmap" for k, _ in inputs):
             raise ValueError(f"Block {i}: {kind} reads texture blocks only")
         return "bitmap", dict(type=kind, params=params, inputs=[value for _, value in inputs])
+    if spec["category"] == "mesh":
+        bitmaps = [value for k, value in inputs if k == "bitmap"]
+        rest = [(k, value) for k, value in inputs if k != "bitmap"]
+        if len(bitmaps) > (kind == "displace") or not rest or any(k != "object" for k, _ in rest):
+            extra = " and one texture" if kind == "displace" else ""
+            raise ValueError(f"Block {i}: {kind} reads shapes{extra}")
+        return "object", [_meshed(i, shape, kind, params, bitmaps) for _, value in rest for shape in value]
     if kind == "material":
         bitmaps = [value for k, value in inputs if k == "bitmap"]
         rest = [(k, value) for k, value in inputs if k != "bitmap"]
@@ -157,6 +164,22 @@ def _evaluate(i, block, spec, inputs):
         amount = params.get("amount", spec["params"]["amount"]["default"])
         return "picture", dict(parent, ops=parent["ops"] + [dict(type=kind, amount=amount)])
     return "timeline", [value for _, value in inputs]
+
+
+def _meshed(i, shape, kind, params, bitmaps):
+    """The shape as a mesh with one more operator. Its placement stays."""
+    if shape["shape"] == "limb":
+        raise ValueError(f"Block {i}: limbs have no mesh")
+    place = dict(shape["params"])
+    if "mesh" in shape:
+        source = shape["mesh"]
+    else:
+        tube = {"tube": place.pop("tube")} if "tube" in place else {}
+        source = dict(type=shape["shape"], params=tube, inputs=[])
+    recipe = dict(type=kind, params=params, inputs=[source])
+    if bitmaps:
+        recipe["map"] = bitmaps[0]
+    return dict(shape, shape="mesh", params=place, mesh=recipe)
 
 
 def check_page(document):

@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 import dreamer
-from dreamer import document, operators, score, textures, timeline, tracer
+from dreamer import document, meshes, operators, score, textures, timeline, tracer
 from dreamer.engine import apply_ops
 
 LIMIT = 65535
@@ -252,8 +252,14 @@ def framing(objects, time):
     for item in objects:
         if item["shape"] == "plane":
             continue
+        if item["shape"] == "mesh":
+            vertices = meshes.build(tracer.resolve_mesh(item["mesh"], time))[0]
+            low, high = vertices.min(axis=0), vertices.max(axis=0)
         for matrix, position in tracer.placements(item, time):
-            if item["shape"] == "limb":
+            if item["shape"] == "mesh":
+                center, reach = matrix @ ((low + high)/2), np.abs(matrix) @ ((high - low)/2)
+                points += [position + center - reach, position + center + reach]
+            elif item["shape"] == "limb":
                 p = item["params"]
                 for end, default in (("start", [0, 0, 0]), ("end", [0, 1, 0])):
                     points.append(matrix @ tracer.value_at(p.get(end, default), time) + position)
