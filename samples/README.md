@@ -28,3 +28,9 @@ Sixteen seconds of brass rings, glass and metal around a glowing core. [Scene fi
 Lanterns rise between glass towers on still water. [Scene file](glass-harbor/glass-harbor.dreamer)
 
 ![Lanterns over water between glass towers](glass-harbor/glass-harbor.jpg)
+
+## Night Garden
+
+Twenty four seconds in four clips that use the whole toolbox: textured materials, extruded and twisted meshes, particles, lights, text, picture effects, animated cameras, music, speech and singing. The textures and models sit on their own pages and are loaded by name. [Scene file](night-garden/night-garden.dreamer)
+
+![A golden bloom inside a glowing ring between twisted towers](night-garden/night-garden.jpg)

@@ -3,7 +3,7 @@
 Create procedural music videos and small executable demos on your computer. Dreamer Studio and AI agents share an editable `.dreamer` project, so you can switch between prompt-based composition and manual editing.
 
 ![Tunnel, aurora and orbit scenes](docs/images/preview.jpg)
-[Three ray traced samples with a film and stills](samples/README.md)
+[Four ray traced samples with a film and stills](samples/README.md)
 
 
 ## Get started
