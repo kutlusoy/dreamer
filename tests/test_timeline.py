@@ -33,7 +33,7 @@ class TimelineTests(unittest.TestCase):
         self.assertNotEqual(dreamer.frame(project, 32, 18, .01), dreamer.frame(plain, 32, 18, .01))
         moved = pages.move_boundary(page, 0, 3)
         self.assertEqual([moved["blocks"][i]["clip"]["seconds"] for i in sources], [3, 9])
-        again = document.compile_document(document.to_document(project))
+        again = document.compile_document(document.from_project(project))
         self.assertEqual(again["scenes"], project["scenes"])
         self.assertNotIn("clip", pages.set_clip(page, sources[0], seconds=None, fade=None)["blocks"][sources[0]])
 
